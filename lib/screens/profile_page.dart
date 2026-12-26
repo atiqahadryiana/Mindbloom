@@ -7,8 +7,11 @@ import '../security/app_lock_service.dart';
 import '../state/wellness_store.dart';
 import '../theme/app_theme_controller.dart';
 import '../theme/app_tokens.dart';
+import '../widgets/mindbloom_app_bar.dart';
+import '../widgets/privacy_summary_sheet.dart';
 import '../widgets/responsive_page.dart';
 import '../widgets/section_header.dart';
+import 'safety_plan_page.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -481,6 +484,64 @@ class _ProfilePageState extends State<ProfilePage> {
             subtitle: const Text('Preview or copy a JSON backup'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _showExportDialog(store),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Card(
+          child: ListTile(
+            leading: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.shield_outlined,
+                color: scheme.onPrimaryContainer,
+                size: 20,
+              ),
+            ),
+            title: const Text(
+              'My safety plan',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: const Text('Trusted contact & calming reminders'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const Scaffold(
+                  appBar: MindBloomAppBar(title: 'Safety plan'),
+                  body: SafetyPlanPage(),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Card(
+          child: ListTile(
+            leading: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.privacy_tip_outlined,
+                color: scheme.onPrimaryContainer,
+                size: 20,
+              ),
+            ),
+            title: const Text(
+              'Privacy & Data Notice',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: const Text('Malaysia PDPA 2010 summary'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => showPrivacySummarySheet(context),
           ),
         ),
         const SizedBox(height: AppSpacing.xs),

@@ -433,7 +433,22 @@ class _MoodTrackerState extends State<MoodTracker> {
                           ),
                           IconButton(
                             tooltip: 'Delete check-in',
-                            onPressed: () => store.deleteMood(entry.id),
+                            onPressed: () {
+                              final deleted = entry;
+                              store.deleteMood(deleted.id);
+                              ScaffoldMessenger.of(context)
+                                ..hideCurrentSnackBar()
+                                ..showSnackBar(
+                                  SnackBar(
+                                    content: const Text('Check-in removed.'),
+                                    action: SnackBarAction(
+                                      label: 'Undo',
+                                      onPressed: () =>
+                                          store.restoreMood(deleted),
+                                    ),
+                                  ),
+                                );
+                            },
                             icon: const Icon(Icons.delete_outline, size: 20),
                           ),
                         ],

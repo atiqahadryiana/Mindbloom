@@ -242,8 +242,22 @@ class _JournalPageState extends State<JournalPage> {
                           ),
                           IconButton(
                             tooltip: 'Delete reflection',
-                            onPressed: () =>
-                                store.deleteJournalEntry(entry.id),
+                            onPressed: () {
+                              final deleted = entry;
+                              store.deleteJournalEntry(deleted.id);
+                              ScaffoldMessenger.of(context)
+                                ..hideCurrentSnackBar()
+                                ..showSnackBar(
+                                  SnackBar(
+                                    content: const Text('Reflection removed.'),
+                                    action: SnackBarAction(
+                                      label: 'Undo',
+                                      onPressed: () =>
+                                          store.restoreJournalEntry(deleted),
+                                    ),
+                                  ),
+                                );
+                            },
                             icon: const Icon(Icons.delete_outline, size: 20),
                           ),
                         ],

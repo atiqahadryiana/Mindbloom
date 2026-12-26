@@ -240,8 +240,22 @@ class _CalendarPageState extends State<CalendarPage> {
                   title: Text(event.title),
                   trailing: IconButton(
                     tooltip: 'Delete reminder',
-                    onPressed: () =>
-                        context.read<WellnessStore>().deleteReminder(event.id),
+                    onPressed: () {
+                      final deleted = event;
+                      final storeRef = context.read<WellnessStore>();
+                      storeRef.deleteReminder(deleted.id);
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          SnackBar(
+                            content: const Text('Reminder removed.'),
+                            action: SnackBarAction(
+                              label: 'Undo',
+                              onPressed: () => storeRef.restoreReminder(deleted),
+                            ),
+                          ),
+                        );
+                    },
                     icon: const Icon(Icons.delete_outline),
                   ),
                 ),

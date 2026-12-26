@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../auth/auth_controller.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/help_now.dart';
+import '../widgets/privacy_summary_sheet.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -55,6 +56,50 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
+  Future<void> _forgotPassword() async {
+    final email = _emailController.text.trim();
+    final controller = TextEditingController(text: email);
+    final submitted = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Reset password'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(
+            labelText: 'Email address',
+            hintText: 'Enter your MindBloom email',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Send reset link'),
+          ),
+        ],
+      ),
+    ).whenComplete(controller.dispose);
+
+    if (submitted == null || submitted.isEmpty || !mounted) return;
+    final auth = context.read<AuthController>();
+    final ok = await auth.sendPasswordResetEmail(submitted);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'If an account exists for $submitted, a reset link has been sent.'
+              : auth.errorMessage ?? 'Could not send reset email right now.',
+        ),
+      ),
+    );
+  }
+
   String? _validateEmail(String? value) {
     final email = value?.trim() ?? '';
     if (email.isEmpty) return 'Enter your email';
@@ -74,6 +119,13 @@ class _LoginPageState extends State<LoginPage> {
 
   void _toggleMode() {
     setState(() => _isLogin = !_isLogin);
+  }
+
+  void _continueGuest() {
+    context.read<AuthController>().continueAsGuest();
+    if (Navigator.canPop(context)) {
+      Navigator.popUntil(context, (route) => route.isFirst);
+    }
   }
 
   @override
@@ -132,125 +184,151 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                                 const SizedBox(height: AppSpacing.md),
                                 Text(
-                                  _isLogin ? 'Welcome back' : 'Create account',
+                                  auth.isCloudBacked
+                                      ? (_isLogin
+                                          ? 'Welcome back'
+                                          : 'Create account')
+                                      : 'Welcome to MindBloom 🌸',
                                   textAlign: TextAlign.center,
                                   style: textTheme.headlineMedium,
                                 ),
                                 const SizedBox(height: AppSpacing.xs),
                                 Text(
-                                  _isLogin
-                                      ? 'Sign in to continue your wellness check-ins.'
-                                      : 'Set up your calm space for daily support.',
+                                  auth.isCloudBacked
+                                      ? (_isLogin
+                                          ? 'Sign in to continue your wellness check-ins.'
+                                          : 'Set up your calm space for daily support.')
+                                      : 'Your calm student wellness space. Entries stay privately on this device.',
                                   textAlign: TextAlign.center,
                                   style: textTheme.bodyMedium?.copyWith(
                                     color: scheme.onSurfaceVariant,
                                   ),
                                 ),
                                 const SizedBox(height: AppSpacing.xl),
-                                if (!auth.isCloudBacked) ...[
+                                if (auth.isCloudBacked) ...[
+                                  TextFormField(
+                                    controller: _emailController,
+                                    autofillHints: const [AutofillHints.email],
+                                    keyboardType: TextInputType.emailAddress,
+                                    textInputAction: TextInputAction.next,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Email',
+                                      helperText:
+                                          'Use the email for your MindBloom account.',
+                                      prefixIcon: Icon(Icons.email_outlined),
+                                    ),
+                                    validator: _validateEmail,
+                                  ),
+                                  const SizedBox(height: AppSpacing.sm),
+                                  TextFormField(
+                                    controller: _passwordController,
+                                    autofillHints: _isLogin
+                                        ? const [AutofillHints.password]
+                                        : const [AutofillHints.newPassword],
+                                    obscureText: _obscurePassword,
+                                    textInputAction: TextInputAction.done,
+                                    decoration: InputDecoration(
+                                      labelText: 'Password',
+                                      helperText: _isLogin
+                                          ? 'Use at least 6 characters.'
+                                          : 'Use at least 8 characters.',
+                                      prefixIcon:
+                                          const Icon(Icons.lock_outline),
+                                      suffixIcon: IconButton(
+                                        tooltip: _obscurePassword
+                                            ? 'Show password'
+                                            : 'Hide password',
+                                        onPressed: () => setState(() {
+                                          _obscurePassword = !_obscurePassword;
+                                        }),
+                                        icon: Icon(
+                                          _obscurePassword
+                                              ? Icons.visibility_outlined
+                                              : Icons.visibility_off_outlined,
+                                        ),
+                                      ),
+                                    ),
+                                    validator: _validatePassword,
+                                    onFieldSubmitted: (_) => _submit(),
+                                  ),
+                                  if (_isLogin)
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: TextButton(
+                                        onPressed: auth.isSubmitting
+                                            ? null
+                                            : _forgotPassword,
+                                        child: const Text('Forgot password?'),
+                                      ),
+                                    ),
+                                  const SizedBox(height: AppSpacing.sm),
+                                  ElevatedButton(
+                                    onPressed:
+                                        auth.isSubmitting ? null : _submit,
+                                    child: auth.isSubmitting
+                                        ? SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: scheme.onPrimary,
+                                            ),
+                                          )
+                                        : Text(_isLogin ? 'Login' : 'Sign Up'),
+                                  ),
+                                  const SizedBox(height: AppSpacing.sm),
+                                  OutlinedButton.icon(
+                                    onPressed: auth.isSubmitting
+                                        ? null
+                                        : _continueGuest,
+                                    icon: const Icon(Icons.lock_outline),
+                                    label: const Text(
+                                      'Continue without an account',
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.xs),
+                                  TextButton(
+                                    onPressed: _toggleMode,
+                                    child: Text(
+                                      _isLogin
+                                          ? "Don't have an account? Sign Up"
+                                          : 'Already have an account? Login',
+                                    ),
+                                  ),
+                                ] else ...[
                                   Container(
-                                    padding: const EdgeInsets.all(AppSpacing.sm),
+                                    padding:
+                                        const EdgeInsets.all(AppSpacing.sm),
                                     decoration: BoxDecoration(
                                       color: scheme.surfaceContainerHigh,
                                       borderRadius: AppRadii.input,
                                     ),
                                     child: Text(
-                                      'Cloud sign-in is unavailable here. You can safely continue on this device without an account.',
+                                      'Cloud sign-in is not configured in this build yet, so email login is disabled to keep your account honest and safe.',
                                       textAlign: TextAlign.center,
                                       style: textTheme.bodySmall,
                                     ),
                                   ),
-                                  const SizedBox(height: AppSpacing.md),
-                                ],
-                                TextFormField(
-                                  controller: _emailController,
-                                  autofillHints: const [AutofillHints.email],
-                                  keyboardType: TextInputType.emailAddress,
-                                  textInputAction: TextInputAction.next,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Email',
-                                    helperText:
-                                        'Use the email for your MindBloom account.',
-                                    prefixIcon: Icon(Icons.email_outlined),
-                                  ),
-                                  validator: _validateEmail,
-                                ),
-                                const SizedBox(height: AppSpacing.sm),
-                                TextFormField(
-                                  controller: _passwordController,
-                                  autofillHints: _isLogin
-                                      ? const [AutofillHints.password]
-                                      : const [AutofillHints.newPassword],
-                                  obscureText: _obscurePassword,
-                                  textInputAction: TextInputAction.done,
-                                  decoration: InputDecoration(
-                                    labelText: 'Password',
-                                    helperText: _isLogin
-                                        ? 'Use at least 6 characters.'
-                                        : 'Use at least 8 characters.',
-                                    prefixIcon: const Icon(Icons.lock_outline),
-                                    suffixIcon: IconButton(
-                                      tooltip: _obscurePassword
-                                          ? 'Show password'
-                                          : 'Hide password',
-                                      onPressed: () => setState(() {
-                                        _obscurePassword = !_obscurePassword;
-                                      }),
-                                      icon: Icon(
-                                        _obscurePassword
-                                            ? Icons.visibility_outlined
-                                            : Icons.visibility_off_outlined,
-                                      ),
+                                  const SizedBox(height: AppSpacing.lg),
+                                  ElevatedButton.icon(
+                                    onPressed: _continueGuest,
+                                    icon: const Icon(Icons.lock_outline),
+                                    label: const Text(
+                                      'Continue without an account',
                                     ),
                                   ),
-                                  validator: _validatePassword,
-                                  onFieldSubmitted: (_) => _submit(),
-                                ),
-                                const SizedBox(height: AppSpacing.lg),
-                                ElevatedButton(
-                                  onPressed: auth.isSubmitting ? null : _submit,
-                                  child: auth.isSubmitting
-                                      ? SizedBox(
-                                          width: 20,
-                                          height: 20,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: scheme.onPrimary,
-                                          ),
-                                        )
-                                      : Text(_isLogin ? 'Login' : 'Sign Up'),
-                                ),
-                                const SizedBox(height: AppSpacing.sm),
-                                OutlinedButton.icon(
-                                  onPressed: auth.isSubmitting
-                                      ? null
-                                      : () {
-                                          auth.continueAsGuest();
-                                          if (Navigator.canPop(context)) {
-                                            Navigator.popUntil(
-                                              context,
-                                              (route) => route.isFirst,
-                                            );
-                                          }
-                                        },
-                                  icon: const Icon(Icons.lock_outline),
-                                  label: const Text(
-                                    'Continue without an account',
-                                  ),
-                                ),
+                                ],
                                 const SizedBox(height: AppSpacing.xs),
                                 Text(
-                                  'Your entries stay on this device. Sign in later if you want backup.',
+                                  'Your entries stay on this device. No ads, no selling your data.',
                                   textAlign: TextAlign.center,
                                   style: textTheme.bodySmall,
                                 ),
-                                const SizedBox(height: AppSpacing.xs),
                                 TextButton(
-                                  onPressed: _toggleMode,
-                                  child: Text(
-                                    _isLogin
-                                        ? "Don't have an account? Sign Up"
-                                        : 'Already have an account? Login',
+                                  onPressed: () =>
+                                      showPrivacySummarySheet(context),
+                                  child: const Text(
+                                    'Privacy & Data Notice (PDPA)',
                                   ),
                                 ),
                               ],
