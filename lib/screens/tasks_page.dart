@@ -1,5 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../models/wellness_models.dart';
+import '../state/wellness_store.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/responsive_page.dart';
 
@@ -9,19 +12,7 @@ class TasksPage extends StatefulWidget {
   State<TasksPage> createState() => _TasksPageState();
 }
 
-class _Task {
-  _Task(this.title, this.priority, {this.done = false});
-  final String title;
-  final String priority;
-  bool done;
-}
-
 class _TasksPageState extends State<TasksPage> {
-  final _tasks = [
-    _Task('Review biology notes', 'Focus'),
-    _Task('Email project partner', 'Important'),
-    _Task('Refill water bottle', 'Gentle', done: true)
-  ];
   final _controller = TextEditingController();
   Timer? _timer;
   int _seconds = 25 * 60;
@@ -68,23 +59,21 @@ class _TasksPageState extends State<TasksPage> {
   void _addTask() {
     final value = _controller.text.trim();
     if (value.isEmpty) return;
-    setState(() {
-      _tasks.add(_Task(value, 'Gentle'));
-      _controller.clear();
-    });
+    context.read<WellnessStore>().addTask(title: value);
+    _controller.clear();
   }
 
   void _breakItDown() => showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      builder: (context) => Padding(
+      builder: (sheetContext) => Padding(
           padding: const EdgeInsets.fromLTRB(24, 4, 24, 28),
           child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Let’s make it smaller',
-                    style: Theme.of(context).textTheme.headlineSmall),
+                    style: Theme.of(sheetContext).textTheme.headlineSmall),
                 const SizedBox(height: 8),
                 const Text(
                     'For “Finish research essay”, try these tiny steps:'),
@@ -98,15 +87,19 @@ class _TasksPageState extends State<TasksPage> {
                 const SizedBox(height: 12),
                 FilledButton(
                     onPressed: () {
-                      setState(() => _tasks.insert(
-                          0, _Task('Open the assignment brief', 'Gentle')));
-                      Navigator.pop(context);
+                      context.read<WellnessStore>().addTask(
+                            title: 'Open the assignment brief',
+                            priority: TaskPriority.gentle,
+                          );
+                      Navigator.pop(sheetContext);
                     },
                     child: const Text('Add the first step'))
               ])));
 
   @override
   Widget build(BuildContext context) {
+    final store = context.watch<WellnessStore>();
+    final tasks = store.tasks;
     final minutes = (_seconds ~/ 60).toString().padLeft(2, '0');
     final seconds = (_seconds % 60).toString().padLeft(2, '0');
     final scheme = Theme.of(context).colorScheme;
@@ -167,26 +160,29 @@ class _TasksPageState extends State<TasksPage> {
             Expanded(
                 child: Text('Today',
                     style: Theme.of(context).textTheme.titleLarge)),
-            Text('${_tasks.where((t) => t.done).length}/${_tasks.length} done',
+            Text('${tasks.where((t) => t.isCompleted).length}/${tasks.length} done',
                 style: Theme.of(context).textTheme.bodySmall)
           ]),
           const SizedBox(height: 10),
-          for (final task in _tasks)
+          for (final task in tasks)
             Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Card(
                     child: CheckboxListTile(
-                        value: task.done,
-                        onChanged: (v) =>
-                            setState(() => task.done = v ?? false),
+                        value: task.isCompleted,
+                        onChanged: (_) => store.toggleTask(task.id),
                         controlAffinity: ListTileControlAffinity.leading,
                         title: Text(task.title,
                             style: TextStyle(
-                                decoration: task.done
+                                decoration: task.isCompleted
                                     ? TextDecoration.lineThrough
                                     : null)),
-                        subtitle: Text(task.priority),
-                        secondary: const Icon(Icons.drag_handle)))),
+                        subtitle: Text(task.priority.label),
+                        secondary: IconButton(
+                          tooltip: 'Delete task',
+                          onPressed: () => store.deleteTask(task.id),
+                          icon: const Icon(Icons.delete_outline),
+                        )))),
           const SizedBox(height: 10),
           Row(children: [
             Expanded(

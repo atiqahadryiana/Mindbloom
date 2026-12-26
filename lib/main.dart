@@ -6,6 +6,7 @@ import 'auth/auth_wrapper.dart';
 import 'screens/home_page.dart';
 import 'screens/info_page.dart';
 import 'screens/login_page.dart';
+import 'state/wellness_store.dart';
 import 'theme/app_theme.dart';
 import 'theme/app_theme_controller.dart';
 import 'theme/app_tokens.dart';
@@ -15,24 +16,67 @@ import 'widgets/responsive_page.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final authRepository = await AuthRepository.bootstrap();
-  runApp(MindBloomApp(authRepository: authRepository));
+  final wellnessStore = WellnessStore();
+  await wellnessStore.load();
+  runApp(MindBloomApp(
+    authRepository: authRepository,
+    wellnessStore: wellnessStore,
+  ));
 }
 
 class MindBloomApp extends StatefulWidget {
-  const MindBloomApp({super.key, required this.authRepository});
+  const MindBloomApp({
+    super.key,
+    required this.authRepository,
+    this.wellnessStore,
+  });
 
   final AuthRepository authRepository;
+  final WellnessStore? wellnessStore;
 
   @override
   State<MindBloomApp> createState() => _MindBloomAppState();
 }
 
 class _MindBloomAppState extends State<MindBloomApp> {
-  final AppThemeController _themeController = AppThemeController();
+  late final AppThemeController _themeController;
+  late final WellnessStore _wellnessStore;
+  late final bool _ownsStore;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsStore = widget.wellnessStore == null;
+    _wellnessStore = widget.wellnessStore ?? WellnessStore();
+    if (!_wellnessStore.isLoaded) {
+      _wellnessStore.load();
+    }
+
+    final initialTheme = AppThemeController.themes.firstWhere(
+      (t) => t.name == _wellnessStore.themeName,
+      orElse: () => AppThemeController.themes.first,
+    );
+    _themeController = AppThemeController(
+      initialTheme: initialTheme,
+      initialThemeMode: _wellnessStore.themeMode,
+    );
+    _themeController.addListener(_syncThemeToStore);
+  }
+
+  void _syncThemeToStore() {
+    _wellnessStore.updateAppearance(
+      themeName: _themeController.value.name,
+      themeMode: _themeController.themeMode,
+    );
+  }
 
   @override
   void dispose() {
+    _themeController.removeListener(_syncThemeToStore);
     _themeController.dispose();
+    if (_ownsStore) {
+      _wellnessStore.dispose();
+    }
     super.dispose();
   }
 
@@ -40,8 +84,13 @@ class _MindBloomAppState extends State<MindBloomApp> {
   Widget build(BuildContext context) {
     return AppThemeScope(
       controller: _themeController,
-      child: ChangeNotifierProvider(
-        create: (_) => AuthController(widget.authRepository),
+      child: MultiProvider(
+        providers: [
+          ChangeNotifierProvider(
+            create: (_) => AuthController(widget.authRepository),
+          ),
+          ChangeNotifierProvider.value(value: _wellnessStore),
+        ],
         child: ListenableBuilder(
           listenable: _themeController,
           builder: (context, _) {

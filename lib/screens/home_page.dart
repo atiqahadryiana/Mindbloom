@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../models/wellness_models.dart';
+import '../state/wellness_store.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/mindbloom_app_bar.dart';
 import '../widgets/responsive_page.dart';
@@ -93,87 +96,58 @@ class _TodayPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final store = context.watch<WellnessStore>();
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final todayTasks = store.todayTasks;
+    final suggestion = store.selfCareSuggestion;
 
     return ResponsiveListView(
       children: [
         Text(
-          'Good to see you',
+          store.greeting(),
           style: textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: AppSpacing.xxs),
         Text(
-          'What would feel supportive today?',
+          'Your calm daily hub',
           style: textTheme.headlineMedium,
         ),
         const SizedBox(height: AppSpacing.lg),
-        _BloomCard(onCheckIn: () => onNavigate(1)),
+        _QuickMoodCard(
+          todayMood: store.todayMood,
+          onSelectMood: (level) {
+            store.addMood(level: level);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Checked in as ${level.label.toLowerCase()}. Saved privately on this device.',
+                ),
+              ),
+            );
+          },
+          onOpenMoodTab: () => onNavigate(1),
+        ),
         const SizedBox(height: AppSpacing.xl),
-        const SectionHeader(title: 'A gentle plan'),
-        const SizedBox(height: AppSpacing.sm),
-        _ActionRow(
-          icon: Icons.favorite_border,
-          title: 'Check in with yourself',
-          subtitle: 'About 10 seconds',
-          action: 'Check in',
-          onTap: () => onNavigate(1),
+        SectionHeader(
+          title: 'Today\'s tasks',
+          trailing: TextButton(
+            onPressed: () => onNavigate(2),
+            child: const Text('See all'),
+          ),
         ),
         const SizedBox(height: AppSpacing.xs),
-        _ActionRow(
-          icon: Icons.checklist_outlined,
-          title: 'Review today\'s tasks',
-          subtitle: 'Pick one small step to start',
-          action: 'Open',
-          onTap: () => onNavigate(2),
+        _TodayTasksCard(
+          tasks: todayTasks,
+          onToggle: store.toggleTask,
+          onOpenPlan: () => onNavigate(2),
         ),
         const SizedBox(height: AppSpacing.xl),
-        Row(
-          children: const [
-            Expanded(
-              child: _SmallCard(
-                icon: Icons.water_drop_outlined,
-                value: 'Pause',
-                label: 'Take a sip of water',
-              ),
-            ),
-            SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: _SmallCard(
-                icon: Icons.self_improvement_outlined,
-                value: 'Breathe',
-                label: 'Drop your shoulders',
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Card(
-          child: Padding(
-            padding: AppSpacing.cardPadding,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.auto_awesome_outlined, color: scheme.primary),
-                const SizedBox(width: AppSpacing.sm),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'A small note for today',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        'You do not have to finish everything to have made progress.',
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+        const SectionHeader(title: 'One self-care suggestion'),
+        const SizedBox(height: AppSpacing.xs),
+        _SuggestionCard(
+          suggestion: suggestion,
+          onAction: () => onNavigate(suggestion.targetTabIndex),
         ),
         const SizedBox(height: AppSpacing.lg),
         Text(
@@ -186,16 +160,85 @@ class _TodayPage extends StatelessWidget {
   }
 }
 
-class _BloomCard extends StatelessWidget {
-  const _BloomCard({required this.onCheckIn});
+class _QuickMoodCard extends StatelessWidget {
+  const _QuickMoodCard({
+    required this.todayMood,
+    required this.onSelectMood,
+    required this.onOpenMoodTab,
+  });
 
-  final VoidCallback onCheckIn;
+  final MoodEntry? todayMood;
+  final ValueChanged<MoodLevel> onSelectMood;
+  final VoidCallback onOpenMoodTab;
+
+  static const _moodIcons = {
+    MoodLevel.veryLow: Icons.sentiment_very_dissatisfied_rounded,
+    MoodLevel.low: Icons.sentiment_dissatisfied_rounded,
+    MoodLevel.okay: Icons.sentiment_neutral_rounded,
+    MoodLevel.good: Icons.sentiment_satisfied_rounded,
+    MoodLevel.great: Icons.sentiment_very_satisfied_rounded,
+  };
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final narrow = MediaQuery.sizeOf(context).width < AppBreakpoints.compactPhone;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final useWrap = MediaQuery.sizeOf(context).width < 390 || textScale >= 1.3;
+
+    final buttons = [
+      for (final level in MoodLevel.values)
+        Semantics(
+          button: true,
+          selected: todayMood?.level == level,
+          label: 'Quick mood check-in: ${level.label}',
+          child: InkWell(
+            borderRadius: AppRadii.input,
+            onTap: () => onSelectMood(level),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              constraints: const BoxConstraints(
+                minWidth: 56,
+                minHeight: AppSizes.minTouchTarget,
+              ),
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+              decoration: BoxDecoration(
+                color: todayMood?.level == level
+                    ? scheme.surface
+                    : Colors.transparent,
+                borderRadius: AppRadii.input,
+                border: todayMood?.level == level
+                    ? Border.all(color: scheme.primary, width: 1.5)
+                    : null,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _moodIcons[level],
+                    size: 30,
+                    color: todayMood?.level == level
+                        ? scheme.primary
+                        : scheme.onPrimaryContainer,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    level.label,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodySmall?.copyWith(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onPrimaryContainer,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+    ];
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -203,143 +246,199 @@ class _BloomCard extends StatelessWidget {
         color: scheme.primaryContainer,
         borderRadius: AppRadii.hero,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Your space to exhale',
-                  style: textTheme.headlineSmall?.copyWith(
-                    color: scheme.onPrimaryContainer,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Name how you feel. No fixing or explaining needed.',
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: scheme.onPrimaryContainer.withValues(alpha: 0.9),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                FilledButton(
-                  onPressed: onCheckIn,
-                  child: const Text('How are you feeling?'),
-                ),
-              ],
+          Text(
+            todayMood == null
+                ? 'Quick mood check-in'
+                : 'Today feels ${todayMood!.level.label.toLowerCase()}',
+            style: textTheme.headlineSmall?.copyWith(
+              color: scheme.onPrimaryContainer,
             ),
           ),
-          if (!narrow) ...[
-            const SizedBox(width: AppSpacing.sm),
-            Semantics(
-              excludeSemantics: true,
-              child: Icon(
-                Icons.local_florist_rounded,
-                size: 64,
-                color: scheme.primary,
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            todayMood == null
+                ? 'Tap how you feel right now. No fixing needed.'
+                : 'You can update this anytime or add a private note.',
+            style: textTheme.bodyMedium?.copyWith(
+              color: scheme.onPrimaryContainer.withValues(alpha: 0.9),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          if (useWrap)
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 4,
+              runSpacing: 4,
+              children: buttons,
+            )
+          else
+            Row(
+              children: [
+                for (final button in buttons) Expanded(child: button),
+              ],
+            ),
+          const SizedBox(height: AppSpacing.xs),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: onOpenMoodTab,
+              icon: Icon(
+                Icons.edit_note_outlined,
+                color: scheme.onPrimaryContainer,
+              ),
+              label: Text(
+                'Add note or see trends',
+                style: TextStyle(color: scheme.onPrimaryContainer),
               ),
             ),
-          ],
+          ),
         ],
       ),
     );
   }
 }
 
-class _ActionRow extends StatelessWidget {
-  const _ActionRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.action,
-    required this.onTap,
+class _TodayTasksCard extends StatelessWidget {
+  const _TodayTasksCard({
+    required this.tasks,
+    required this.onToggle,
+    required this.onOpenPlan,
   });
 
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String action;
-  final VoidCallback onTap;
+  final List<StudyTask> tasks;
+  final ValueChanged<String> onToggle;
+  final VoidCallback onOpenPlan;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final visible = tasks.take(4).toList();
 
-    return Card(
-      child: InkWell(
-        borderRadius: AppRadii.card,
-        onTap: onTap,
+    if (visible.isEmpty) {
+      return Card(
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: AppSpacing.cardPadding,
           child: Row(
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer,
-                  borderRadius: AppRadii.input,
-                ),
-                child: Icon(icon, color: scheme.onPrimaryContainer),
-              ),
+              Icon(Icons.check_circle_outline, color: scheme.primary),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    const Text(
+                      'No tasks waiting for today',
+                      style: TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    const SizedBox(height: 2),
-                    Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+                    Text(
+                      'Add one small step when you feel ready.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(width: AppSpacing.xs),
-              Text(
-                action,
-                style: TextStyle(
-                  color: scheme.primary,
-                  fontWeight: FontWeight.w700,
-                ),
+              TextButton(
+                onPressed: onOpenPlan,
+                child: const Text('Add'),
               ),
             ],
           ),
         ),
+      );
+    }
+
+    return Card(
+      child: Column(
+        children: [
+          for (var i = 0; i < visible.length; i++) ...[
+            CheckboxListTile(
+              value: visible[i].isCompleted,
+              onChanged: (_) => onToggle(visible[i].id),
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(
+                visible[i].title,
+                style: TextStyle(
+                  decoration: visible[i].isCompleted
+                      ? TextDecoration.lineThrough
+                      : null,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              subtitle: Text(visible[i].priority.label),
+            ),
+            if (i < visible.length - 1) const Divider(height: 1),
+          ],
+          if (tasks.length > visible.length)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: TextButton(
+                onPressed: onOpenPlan,
+                child: Text('View ${tasks.length - visible.length} more'),
+              ),
+            ),
+        ],
       ),
     );
   }
 }
 
-class _SmallCard extends StatelessWidget {
-  const _SmallCard({
-    required this.icon,
-    required this.value,
-    required this.label,
+class _SuggestionCard extends StatelessWidget {
+  const _SuggestionCard({
+    required this.suggestion,
+    required this.onAction,
   });
 
-  final IconData icon;
-  final String value;
-  final String label;
+  final SelfCareSuggestion suggestion;
+  final VoidCallback onAction;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return Card(
       child: Padding(
         padding: AppSpacing.cardPadding,
-        child: Column(
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: scheme.primary),
-            const SizedBox(height: AppSpacing.sm),
-            Text(value, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 2),
-            Text(label, style: Theme.of(context).textTheme.bodySmall),
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                borderRadius: AppRadii.input,
+              ),
+              child: Icon(
+                suggestion.icon,
+                color: scheme.onPrimaryContainer,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(suggestion.title, style: textTheme.titleMedium),
+                  const SizedBox(height: 4),
+                  Text(
+                    suggestion.message,
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  TextButton(
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                    onPressed: onAction,
+                    child: Text(suggestion.actionLabel),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),

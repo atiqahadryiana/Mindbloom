@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../models/wellness_models.dart';
+import '../state/wellness_store.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/responsive_page.dart';
 
@@ -12,17 +15,12 @@ class _MoodTrackerState extends State<MoodTracker> {
   int? _selected;
   final Set<String> _tags = {};
   final _note = TextEditingController();
-  final List<(int, DateTime)> _history = [
-    (3, DateTime.now().subtract(const Duration(days: 1))),
-    (4, DateTime.now().subtract(const Duration(days: 2))),
-    (2, DateTime.now().subtract(const Duration(days: 3)))
-  ];
   static const _moods = [
-    ('Very low', Icons.sentiment_very_dissatisfied_rounded),
-    ('Low', Icons.sentiment_dissatisfied_rounded),
-    ('Okay', Icons.sentiment_neutral_rounded),
-    ('Good', Icons.sentiment_satisfied_rounded),
-    ('Great', Icons.sentiment_very_satisfied_rounded),
+    (MoodLevel.veryLow, Icons.sentiment_very_dissatisfied_rounded),
+    (MoodLevel.low, Icons.sentiment_dissatisfied_rounded),
+    (MoodLevel.okay, Icons.sentiment_neutral_rounded),
+    (MoodLevel.good, Icons.sentiment_satisfied_rounded),
+    (MoodLevel.great, Icons.sentiment_very_satisfied_rounded),
   ];
   static const _availableTags = ['Exam stress', 'Friends', 'Sleep', 'Family'];
 
@@ -34,8 +32,12 @@ class _MoodTrackerState extends State<MoodTracker> {
 
   void _save() {
     if (_selected == null) return;
+    context.read<WellnessStore>().addMood(
+          level: _moods[_selected!].$1,
+          tags: _tags.toList(),
+          privateNote: _note.text,
+        );
     setState(() {
-      _history.insert(0, (_selected!, DateTime.now()));
       _selected = null;
       _tags.clear();
       _note.clear();
@@ -46,6 +48,8 @@ class _MoodTrackerState extends State<MoodTracker> {
 
   @override
   Widget build(BuildContext context) {
+    final store = context.watch<WellnessStore>();
+    final history = store.moods;
     final scheme = Theme.of(context).colorScheme;
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final useWrap = MediaQuery.sizeOf(context).width < 390 || textScale >= 1.3;
@@ -55,7 +59,7 @@ class _MoodTrackerState extends State<MoodTracker> {
         Semantics(
           button: true,
           selected: _selected == i,
-          label: 'Mood: ${_moods[i].$1}',
+          label: 'Mood: ${_moods[i].$1.label}',
           child: InkWell(
             borderRadius: AppRadii.card,
             onTap: () => setState(() => _selected = i),
@@ -87,7 +91,7 @@ class _MoodTrackerState extends State<MoodTracker> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    _moods[i].$1,
+                    _moods[i].$1.label,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 12,
@@ -170,8 +174,8 @@ class _MoodTrackerState extends State<MoodTracker> {
                             child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: List.generate(7, (i) {
-                                  final level = i < _history.length
-                                      ? _history[i].$1 + 1
+                                  final level = i < history.length
+                                      ? history[i].level.index + 1
                                       : 0;
                                   return Expanded(
                                       child: Padding(

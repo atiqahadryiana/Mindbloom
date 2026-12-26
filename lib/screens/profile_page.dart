@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../auth/auth_controller.dart';
+import '../models/wellness_models.dart';
+import '../state/wellness_store.dart';
 import '../theme/app_theme_controller.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/responsive_page.dart';
@@ -14,27 +16,24 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  String _name = 'Atiqah Adryiana';
-  String _email = 'atiqah@example.com';
-  String _age = '20';
-  String _reminder = 'Optional daily check-in at 8:00 PM';
-
-  void _openEditProfile() {
-    final nameController = TextEditingController(text: _name);
-    final emailController = TextEditingController(text: _email);
-    final ageController = TextEditingController(text: _age);
-    final reminderController = TextEditingController(text: _reminder);
+  void _openEditProfile(UserProfileData profile) {
+    final nameController = TextEditingController(text: profile.name);
+    final emailController = TextEditingController(text: profile.email);
+    final ageController = TextEditingController(text: profile.age);
+    final reminderController =
+        TextEditingController(text: profile.reminderNote);
 
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) {
+      builder: (sheetContext) {
         return Padding(
           padding: EdgeInsets.only(
             left: AppSpacing.lg,
             right: AppSpacing.lg,
-            bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
+            bottom:
+                MediaQuery.viewInsetsOf(sheetContext).bottom + AppSpacing.lg,
             top: AppSpacing.xs,
           ),
           child: SingleChildScrollView(
@@ -44,7 +43,7 @@ class _ProfilePageState extends State<ProfilePage> {
               children: [
                 Text(
                   'Edit profile',
-                  style: Theme.of(context).textTheme.headlineSmall,
+                  style: Theme.of(sheetContext).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: AppSpacing.md),
                 TextField(
@@ -87,21 +86,20 @@ class _ProfilePageState extends State<ProfilePage> {
                 const SizedBox(height: AppSpacing.lg),
                 ElevatedButton.icon(
                   onPressed: () {
-                    setState(() {
-                      _name = nameController.text.trim().isEmpty
-                          ? _name
-                          : nameController.text.trim();
-                      _email = emailController.text.trim().isEmpty
-                          ? _email
-                          : emailController.text.trim();
-                      _age = ageController.text.trim().isEmpty
-                          ? _age
-                          : ageController.text.trim();
-                      _reminder = reminderController.text.trim().isEmpty
-                          ? _reminder
-                          : reminderController.text.trim();
-                    });
-                    Navigator.pop(context);
+                    context.read<WellnessStore>().updateProfile(
+                          profile.copyWith(
+                            name: nameController.text.trim().isEmpty
+                                ? profile.name
+                                : nameController.text.trim(),
+                            email: emailController.text.trim(),
+                            age: ageController.text.trim(),
+                            reminderNote:
+                                reminderController.text.trim().isEmpty
+                                    ? profile.reminderNote
+                                    : reminderController.text.trim(),
+                          ),
+                        );
+                    Navigator.pop(sheetContext);
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('Profile updated')),
                     );
@@ -124,6 +122,8 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final store = context.watch<WellnessStore>();
+    final profile = store.profile;
     final themeController = AppThemeScope.of(context);
     final activeTheme = themeController.value;
     final scheme = Theme.of(context).colorScheme;
@@ -131,12 +131,16 @@ class _ProfilePageState extends State<ProfilePage> {
     return ResponsiveListView(
       children: [
         _ProfileHeader(
-          name: _name,
-          email: _email,
-          onEdit: _openEditProfile,
+          name: profile.name,
+          email: profile.email.isEmpty ? 'Local device profile' : profile.email,
+          onEdit: () => _openEditProfile(profile),
         ),
         const SizedBox(height: AppSpacing.md),
-        const _WellnessSnapshot(),
+        _WellnessSnapshot(
+          checkIns: store.moods.length,
+          tasksDone: store.completedTaskCount,
+          reflections: store.journalEntries.length,
+        ),
         const SizedBox(height: AppSpacing.lg),
         const SectionHeader(title: 'Appearance'),
         const SizedBox(height: AppSpacing.xs),
@@ -155,19 +159,19 @@ class _ProfilePageState extends State<ProfilePage> {
         _ProfileInfoTile(
           icon: Icons.cake_outlined,
           label: 'Age',
-          value: _age,
+          value: profile.age.isEmpty ? 'Not added' : profile.age,
         ),
         const SizedBox(height: AppSpacing.xs),
         _ProfileInfoTile(
           icon: Icons.mail_outline,
           label: 'Email',
-          value: _email,
+          value: profile.email.isEmpty ? 'Not added' : profile.email,
         ),
         const SizedBox(height: AppSpacing.xs),
         _ProfileInfoTile(
           icon: Icons.notifications_none,
           label: 'Reminders',
-          value: _reminder,
+          value: profile.reminderNote,
         ),
         const SizedBox(height: AppSpacing.xs),
         _ProfileInfoTile(
@@ -439,31 +443,39 @@ class _ThemeSwatch extends StatelessWidget {
 }
 
 class _WellnessSnapshot extends StatelessWidget {
-  const _WellnessSnapshot();
+  const _WellnessSnapshot({
+    required this.checkIns,
+    required this.tasksDone,
+    required this.reflections,
+  });
+
+  final int checkIns;
+  final int tasksDone;
+  final int reflections;
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    return Row(
       children: [
         Expanded(
           child: _MetricCard(
-            value: '7',
+            value: '$checkIns',
             label: 'Check-ins',
             icon: Icons.mood_outlined,
           ),
         ),
-        SizedBox(width: AppSpacing.xs),
+        const SizedBox(width: AppSpacing.xs),
         Expanded(
           child: _MetricCard(
-            value: '4',
+            value: '$tasksDone',
             label: 'Tasks done',
             icon: Icons.task_alt,
           ),
         ),
-        SizedBox(width: AppSpacing.xs),
+        const SizedBox(width: AppSpacing.xs),
         Expanded(
           child: _MetricCard(
-            value: '2',
+            value: '$reflections',
             label: 'Reflections',
             icon: Icons.auto_stories_outlined,
           ),

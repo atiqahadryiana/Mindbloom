@@ -3,10 +3,18 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindbloom/auth/auth_repository.dart';
+import 'package:mindbloom/data/wellness_storage.dart';
 import 'package:mindbloom/main.dart';
+import 'package:mindbloom/state/wellness_store.dart';
 import 'package:mindbloom/theme/app_theme.dart';
 import 'package:mindbloom/theme/app_theme_controller.dart';
 import 'package:mindbloom/widgets/help_now.dart';
+
+Future<WellnessStore> _makeStore() async {
+  final store = WellnessStore(storage: MemoryWellnessStorage());
+  await store.load();
+  return store;
+}
 
 double _relativeLuminance(Color color) {
   double channel(double value) =>
@@ -73,8 +81,12 @@ void main() {
   group('Global Get help now & responsiveness', () {
     testWidgets('LoginPage displays HelpNowButton and opens placeholder sheet',
         (tester) async {
+      final store = await _makeStore();
       await tester.pumpWidget(
-        MindBloomApp(authRepository: LocalAuthRepository()),
+        MindBloomApp(
+          authRepository: LocalAuthRepository(),
+          wellnessStore: store,
+        ),
       );
       await tester.pumpAndSettle();
 
@@ -88,8 +100,12 @@ void main() {
 
     testWidgets('HomePage and pushed More pages keep Get help now accessible',
         (tester) async {
+      final store = await _makeStore();
       await tester.pumpWidget(
-        MindBloomApp(authRepository: LocalAuthRepository()),
+        MindBloomApp(
+          authRepository: LocalAuthRepository(),
+          wellnessStore: store,
+        ),
       );
       await tester.pumpAndSettle();
 
@@ -113,13 +129,17 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
+      final store = await _makeStore();
       await tester.pumpWidget(
         MediaQuery(
           data: const MediaQueryData(
             size: Size(320, 640),
             textScaler: TextScaler.linear(1.6),
           ),
-          child: MindBloomApp(authRepository: LocalAuthRepository()),
+          child: MindBloomApp(
+            authRepository: LocalAuthRepository(),
+            wellnessStore: store,
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -132,8 +152,12 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
+      final store = await _makeStore();
       await tester.pumpWidget(
-        MindBloomApp(authRepository: LocalAuthRepository()),
+        MindBloomApp(
+          authRepository: LocalAuthRepository(),
+          wellnessStore: store,
+        ),
       );
       await tester.pumpAndSettle();
 

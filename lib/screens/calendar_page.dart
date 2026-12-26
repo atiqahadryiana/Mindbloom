@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
+import '../state/wellness_store.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/responsive_page.dart';
 
@@ -14,7 +16,6 @@ class _CalendarPageState extends State<CalendarPage> {
   DateTime focusedDay = DateTime.now();
   DateTime? selectedDay;
   final TextEditingController _eventController = TextEditingController();
-  final Map<String, List<String>> _events = {};
 
   @override
   void dispose() {
@@ -22,24 +23,21 @@ class _CalendarPageState extends State<CalendarPage> {
     super.dispose();
   }
 
-  String _dateKey(DateTime date) => '${date.year}-${date.month}-${date.day}';
-
   void _addEvent(DateTime date) {
     final title = _eventController.text.trim();
     if (title.isEmpty) return;
 
-    setState(() {
-      _events.putIfAbsent(_dateKey(date), () => []).add(title);
-      _eventController.clear();
-    });
+    context.read<WellnessStore>().addReminder(date: date, title: title);
+    _eventController.clear();
   }
 
   @override
   Widget build(BuildContext context) {
+    final store = context.watch<WellnessStore>();
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final selected = selectedDay ?? DateTime.now();
-    final selectedEvents = _events[_dateKey(selected)] ?? [];
+    final selectedEvents = store.remindersForDay(selected);
 
     return ResponsiveListView(
       children: [
@@ -203,7 +201,13 @@ class _CalendarPageState extends State<CalendarPage> {
                     Icons.notifications_none,
                     color: scheme.primary,
                   ),
-                  title: Text(event),
+                  title: Text(event.title),
+                  trailing: IconButton(
+                    tooltip: 'Delete reminder',
+                    onPressed: () =>
+                        context.read<WellnessStore>().deleteReminder(event.id),
+                    icon: const Icon(Icons.delete_outline),
+                  ),
                 ),
               ),
             ),
