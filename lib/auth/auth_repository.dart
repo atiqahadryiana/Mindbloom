@@ -7,6 +7,7 @@ import '../firebase_options.dart';
 import 'auth_user.dart';
 
 abstract class AuthRepository {
+  bool get isCloudBacked;
   Stream<AuthUser?> authStateChanges();
   Future<void> signInWithEmailAndPassword({
     required String email,
@@ -17,6 +18,7 @@ abstract class AuthRepository {
     required String password,
   });
   Future<void> signOut();
+  Future<void> deleteAccount();
 
   static Future<AuthRepository> bootstrap() async {
     try {
@@ -36,11 +38,12 @@ class FirebaseAuthRepository implements AuthRepository {
   final FirebaseAuth _auth;
 
   @override
+  bool get isCloudBacked => true;
+
+  @override
   Stream<AuthUser?> authStateChanges() {
     return _auth.authStateChanges().map((user) {
-      if (user == null) {
-        return null;
-      }
+      if (user == null) return null;
       return AuthUser(uid: user.uid, email: user.email);
     });
   }
@@ -68,8 +71,14 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> signOut() {
-    return _auth.signOut();
+  Future<void> signOut() => _auth.signOut();
+
+  @override
+  Future<void> deleteAccount() async {
+    final user = _auth.currentUser;
+    if (user != null) {
+      await user.delete();
+    }
   }
 }
 
@@ -77,6 +86,9 @@ class LocalAuthRepository implements AuthRepository {
   final StreamController<AuthUser?> _controller =
       StreamController<AuthUser?>.broadcast();
   AuthUser? _currentUser;
+
+  @override
+  bool get isCloudBacked => false;
 
   @override
   Stream<AuthUser?> authStateChanges() async* {
@@ -89,7 +101,7 @@ class LocalAuthRepository implements AuthRepository {
     required String email,
     required String password,
   }) async {
-    _currentUser = AuthUser(uid: 'local-demo-user', email: email);
+    _currentUser = AuthUser(uid: 'local-user', email: email);
     _controller.add(_currentUser);
   }
 
@@ -98,12 +110,18 @@ class LocalAuthRepository implements AuthRepository {
     required String email,
     required String password,
   }) async {
-    _currentUser = AuthUser(uid: 'local-demo-user', email: email);
+    _currentUser = AuthUser(uid: 'local-user', email: email);
     _controller.add(_currentUser);
   }
 
   @override
   Future<void> signOut() async {
+    _currentUser = null;
+    _controller.add(null);
+  }
+
+  @override
+  Future<void> deleteAccount() async {
     _currentUser = null;
     _controller.add(null);
   }

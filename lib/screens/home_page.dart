@@ -3,12 +3,15 @@ import 'package:provider/provider.dart';
 import '../models/wellness_models.dart';
 import '../state/wellness_store.dart';
 import '../theme/app_tokens.dart';
+import '../theme/mood_visuals.dart';
 import '../widgets/mindbloom_app_bar.dart';
 import '../widgets/responsive_page.dart';
 import '../widgets/section_header.dart';
+import 'breathing_page.dart';
 import 'calendar_page.dart';
 import 'companion_page.dart';
 import 'info_page.dart';
+import 'journal_page.dart';
 import 'mood_tracker.dart';
 import 'profile_page.dart';
 import 'resources_page.dart';
@@ -101,12 +104,93 @@ class _TodayPage extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final todayTasks = store.todayTasks;
     final suggestion = store.selfCareSuggestion;
+    final isWide = MediaQuery.sizeOf(context).width >= AppBreakpoints.tablet;
+
+    final tasksSection = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          title: 'Today\'s tasks',
+          trailing: TextButton(
+            onPressed: () => onNavigate(2),
+            child: const Text('See all'),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        _TodayTasksCard(
+          tasks: todayTasks,
+          onToggle: store.toggleTask,
+          onOpenPlan: () => onNavigate(2),
+        ),
+      ],
+    );
+
+    final suggestionSection = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeader(title: 'One self-care suggestion'),
+        const SizedBox(height: AppSpacing.xs),
+        _SuggestionCard(
+          suggestion: suggestion,
+          onAction: () => onNavigate(suggestion.targetTabIndex),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          children: [
+            Expanded(
+              child: _QuickToolCard(
+                emoji: '🌬️',
+                title: 'Breathe',
+                subtitle: 'Calm pacing',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const Scaffold(
+                      appBar: MindBloomAppBar(title: 'Guided breathing'),
+                      body: BreathingPage(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: _QuickToolCard(
+                emoji: '📔',
+                title: 'Journal',
+                subtitle: 'Private notes',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const Scaffold(
+                      appBar: MindBloomAppBar(title: 'Journal'),
+                      body: JournalPage(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
 
     return ResponsiveListView(
+      maxWidth: isWide ? 960 : AppBreakpoints.contentMaxWidth,
       children: [
-        Text(
-          store.greeting(),
-          style: textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                store.greeting(),
+                style:
+                    textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ),
+            const ExcludeSemantics(
+              child: Text('🌸', style: TextStyle(fontSize: 20)),
+            ),
+          ],
         ),
         const SizedBox(height: AppSpacing.xxs),
         Text(
@@ -121,7 +205,7 @@ class _TodayPage extends StatelessWidget {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
-                  'Checked in as ${level.label.toLowerCase()}. Saved privately on this device.',
+                  'Checked in as ${level.label.toLowerCase()} ${MoodVisuals.emoji(level)} Saved privately on this device.',
                 ),
               ),
             );
@@ -129,26 +213,20 @@ class _TodayPage extends StatelessWidget {
           onOpenMoodTab: () => onNavigate(1),
         ),
         const SizedBox(height: AppSpacing.xl),
-        SectionHeader(
-          title: 'Today\'s tasks',
-          trailing: TextButton(
-            onPressed: () => onNavigate(2),
-            child: const Text('See all'),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        _TodayTasksCard(
-          tasks: todayTasks,
-          onToggle: store.toggleTask,
-          onOpenPlan: () => onNavigate(2),
-        ),
-        const SizedBox(height: AppSpacing.xl),
-        const SectionHeader(title: 'One self-care suggestion'),
-        const SizedBox(height: AppSpacing.xs),
-        _SuggestionCard(
-          suggestion: suggestion,
-          onAction: () => onNavigate(suggestion.targetTabIndex),
-        ),
+        if (isWide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: tasksSection),
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(child: suggestionSection),
+            ],
+          )
+        else ...[
+          tasksSection,
+          const SizedBox(height: AppSpacing.xl),
+          suggestionSection,
+        ],
         const SizedBox(height: AppSpacing.lg),
         Text(
           'MindBloom supports self-care and is not therapy or emergency care.',
@@ -170,14 +248,6 @@ class _QuickMoodCard extends StatelessWidget {
   final MoodEntry? todayMood;
   final ValueChanged<MoodLevel> onSelectMood;
   final VoidCallback onOpenMoodTab;
-
-  static const _moodIcons = {
-    MoodLevel.veryLow: Icons.sentiment_very_dissatisfied_rounded,
-    MoodLevel.low: Icons.sentiment_dissatisfied_rounded,
-    MoodLevel.okay: Icons.sentiment_neutral_rounded,
-    MoodLevel.good: Icons.sentiment_satisfied_rounded,
-    MoodLevel.great: Icons.sentiment_very_satisfied_rounded,
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -214,12 +284,11 @@ class _QuickMoodCard extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    _moodIcons[level],
-                    size: 30,
-                    color: todayMood?.level == level
-                        ? scheme.primary
-                        : scheme.onPrimaryContainer,
+                  ExcludeSemantics(
+                    child: Text(
+                      MoodVisuals.emoji(level),
+                      style: const TextStyle(fontSize: 26),
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -446,6 +515,72 @@ class _SuggestionCard extends StatelessWidget {
   }
 }
 
+class _QuickToolCard extends StatelessWidget {
+  const _QuickToolCard({
+    required this.emoji,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final String emoji;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Card(
+      child: InkWell(
+        borderRadius: AppRadii.card,
+        onTap: onTap,
+        child: Padding(
+          padding: AppSpacing.cardPadding,
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: AppRadii.input,
+                ),
+                alignment: Alignment.center,
+                child: ExcludeSemantics(
+                  child: Text(emoji, style: const TextStyle(fontSize: 20)),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleMedium,
+                    ),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _MorePage extends StatelessWidget {
   const _MorePage();
 
@@ -458,6 +593,20 @@ class _MorePage extends StatelessWidget {
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: AppSpacing.md),
+        const _MoreTile(
+          icon: Icons.air_outlined,
+          title: 'Guided breathing',
+          subtitle: 'Box breathing, 4-7-8 rest and gentle pacing',
+          page: BreathingPage(),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        const _MoreTile(
+          icon: Icons.auto_stories_outlined,
+          title: 'Journal',
+          subtitle: 'Optional prompts and private free-writing',
+          page: JournalPage(),
+        ),
+        const SizedBox(height: AppSpacing.xs),
         const _MoreTile(
           icon: Icons.calendar_month_outlined,
           title: 'Calendar',

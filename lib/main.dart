@@ -10,6 +10,7 @@ import 'state/wellness_store.dart';
 import 'theme/app_theme.dart';
 import 'theme/app_theme_controller.dart';
 import 'theme/app_tokens.dart';
+import 'widgets/app_lock_gate.dart';
 import 'widgets/help_now.dart';
 import 'widgets/responsive_page.dart';
 
@@ -106,7 +107,7 @@ class _MindBloomAppState extends State<MindBloomApp> {
                 '/home': (context) => const HomePage(),
                 '/about': (context) => const InfoPage(),
               },
-              home: const AuthWrapper(),
+              home: const AppLockGate(child: AuthWrapper()),
             );
           },
         ),

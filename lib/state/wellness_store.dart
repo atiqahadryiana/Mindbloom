@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../data/wellness_storage.dart';
 import '../models/wellness_models.dart';
+import '../security/app_lock_service.dart';
 
 class SelfCareSuggestion {
   const SelfCareSuggestion({
@@ -41,6 +42,9 @@ class WellnessStore extends ChangeNotifier {
   UserProfileData _profile = const UserProfileData();
   String _themeName = 'MindBloom Pink';
   ThemeMode _themeMode = ThemeMode.system;
+  String? _pinSalt;
+  String? _pinHash;
+  bool _isLocked = false;
 
   List<MoodEntry> get moods => List.unmodifiable(_moods);
   List<StudyTask> get tasks => List.unmodifiable(_tasks);
@@ -50,6 +54,9 @@ class WellnessStore extends ChangeNotifier {
   UserProfileData get profile => _profile;
   String get themeName => _themeName;
   ThemeMode get themeMode => _themeMode;
+  bool get isAppLockEnabled =>
+      _pinSalt != null && _pinHash != null && _pinHash!.isNotEmpty;
+  bool get isLocked => isAppLockEnabled && _isLocked;
 
   int get completedTaskCount => _tasks.where((t) => t.isCompleted).length;
 
@@ -240,9 +247,21 @@ class WellnessStore extends ChangeNotifier {
       (mode) => mode.name == modeName,
       orElse: () => ThemeMode.system,
     );
+
+    final salt = json['pinSalt'] as String?;
+    final hash = json['pinHash'] as String?;
+    if (salt != null && salt.isNotEmpty && hash != null && hash.isNotEmpty) {
+      _pinSalt = salt;
+      _pinHash = hash;
+      _isLocked = true;
+    } else {
+      _pinSalt = null;
+      _pinHash = null;
+      _isLocked = false;
+    }
   }
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson({bool includeSecrets = true}) => {
         'version': 1,
         'exportedAt': _now().toIso8601String(),
         'moods': _moods.map((e) => e.toJson()).toList(),
@@ -253,9 +272,12 @@ class WellnessStore extends ChangeNotifier {
         'profile': _profile.toJson(),
         'themeName': _themeName,
         'themeMode': _themeMode.name,
+        if (includeSecrets && _pinSalt != null) 'pinSalt': _pinSalt,
+        if (includeSecrets && _pinHash != null) 'pinHash': _pinHash,
       };
 
-  String exportJson() => const JsonEncoder.withIndent('  ').convert(toJson());
+  String exportJson() => const JsonEncoder.withIndent('  ')
+      .convert(toJson(includeSecrets: false));
 
   Future<void> _persist() async {
     try {
@@ -448,6 +470,50 @@ class WellnessStore extends ChangeNotifier {
     unawaited(_persist());
   }
 
+  bool enableAppLock(String pin) {
+    if (!AppLockService.isValidPin(pin)) return false;
+    final salt = AppLockService.generateSalt();
+    _pinSalt = salt;
+    _pinHash = AppLockService.hashPin(pin, salt);
+    _isLocked = false;
+    notifyListeners();
+    unawaited(_persist());
+    return true;
+  }
+
+  bool verifyAppLockPin(String pin) {
+    if (!isAppLockEnabled) return true;
+    return AppLockService.verifyPin(
+      pin: pin,
+      salt: _pinSalt!,
+      expectedHash: _pinHash!,
+    );
+  }
+
+  bool disableAppLock(String currentPin) {
+    if (!verifyAppLockPin(currentPin)) return false;
+    _pinSalt = null;
+    _pinHash = null;
+    _isLocked = false;
+    notifyListeners();
+    unawaited(_persist());
+    return true;
+  }
+
+  void lockApp() {
+    if (!isAppLockEnabled || _isLocked) return;
+    _isLocked = true;
+    notifyListeners();
+  }
+
+  bool unlockApp(String pin) {
+    if (!isAppLockEnabled) return true;
+    if (!verifyAppLockPin(pin)) return false;
+    _isLocked = false;
+    notifyListeners();
+    return true;
+  }
+
   Future<void> clearAllData() async {
     _moods = [];
     _tasks = [];
@@ -455,6 +521,9 @@ class WellnessStore extends ChangeNotifier {
     _journalEntries = [];
     _safetyPlan = const SafetyPlan();
     _profile = const UserProfileData();
+    _pinSalt = null;
+    _pinHash = null;
+    _isLocked = false;
     await _storage.clear();
     notifyListeners();
   }

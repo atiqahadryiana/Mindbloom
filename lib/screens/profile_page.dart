@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../auth/auth_controller.dart';
 import '../models/wellness_models.dart';
+import '../security/app_lock_service.dart';
 import '../state/wellness_store.dart';
 import '../theme/app_theme_controller.dart';
 import '../theme/app_tokens.dart';
@@ -120,8 +122,263 @@ class _ProfilePageState extends State<ProfilePage> {
     });
   }
 
+  Future<void> _showEnablePinDialog() async {
+    final pinController = TextEditingController();
+    final confirmController = TextEditingController();
+    String? error;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Set app lock PIN'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Choose a 4–6 digit PIN to lock MindBloom when you leave the app. Get help now stays accessible even when locked.',
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: pinController,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                maxLength: 6,
+                decoration: const InputDecoration(
+                  labelText: 'New PIN',
+                  counterText: '',
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              TextField(
+                controller: confirmController,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                maxLength: 6,
+                decoration: InputDecoration(
+                  labelText: 'Confirm PIN',
+                  counterText: '',
+                  errorText: error,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final pin = pinController.text.trim();
+                final confirm = confirmController.text.trim();
+                if (!AppLockService.isValidPin(pin)) {
+                  setDialogState(() => error = 'Enter 4 to 6 digits.');
+                  return;
+                }
+                if (pin != confirm) {
+                  setDialogState(() => error = 'PINs do not match.');
+                  return;
+                }
+                context.read<WellnessStore>().enableAppLock(pin);
+                Navigator.pop(dialogContext);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('App lock enabled.')),
+                );
+              },
+              child: const Text('Enable'),
+            ),
+          ],
+        ),
+      ),
+    ).whenComplete(() {
+      pinController.dispose();
+      confirmController.dispose();
+    });
+  }
+
+  Future<void> _showDisablePinDialog() async {
+    final pinController = TextEditingController();
+    String? error;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Disable app lock'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Enter your current PIN to turn off app lock.'),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: pinController,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                maxLength: 6,
+                decoration: InputDecoration(
+                  labelText: 'Current PIN',
+                  counterText: '',
+                  errorText: error,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final ok = context
+                    .read<WellnessStore>()
+                    .disableAppLock(pinController.text.trim());
+                if (!ok) {
+                  setDialogState(
+                    () => error = 'That PIN does not match.',
+                  );
+                  return;
+                }
+                Navigator.pop(dialogContext);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('App lock disabled.')),
+                );
+              },
+              child: const Text('Disable'),
+            ),
+          ],
+        ),
+      ),
+    ).whenComplete(pinController.dispose);
+  }
+
+  Future<void> _showExportDialog(WellnessStore store) async {
+    final jsonText = store.exportJson();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Export my data (JSON)'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: SelectableText(
+              jsonText,
+              style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: jsonText));
+              if (!mounted) return;
+              Navigator.pop(dialogContext);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Data export copied to clipboard.'),
+                ),
+              );
+            },
+            icon: const Icon(Icons.copy_outlined, size: 18),
+            label: const Text('Copy JSON'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteAllData() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete all local data?'),
+        content: const Text(
+          'This removes your moods, tasks, calendar reminders, journal reflections, profile, and app lock from this device. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete all data'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    await context.read<WellnessStore>().clearAllData();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('All local data has been deleted.')),
+    );
+  }
+
+  Future<void> _confirmDeleteAccount() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete account & data?'),
+        content: const Text(
+          'This permanently deletes your account and clears all local MindBloom data on this device. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete account'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    final auth = context.read<AuthController>();
+    final store = context.read<WellnessStore>();
+    final deleted = await auth.deleteAccount();
+    if (!mounted) return;
+    if (!deleted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            auth.errorMessage ?? 'Could not delete account right now.',
+          ),
+        ),
+      );
+      return;
+    }
+    await store.clearAllData();
+    if (!mounted) return;
+    Navigator.popUntil(context, (route) => route.isFirst);
+  }
+
+  Future<void> _signOut() async {
+    await context.read<AuthController>().signOut();
+    if (!mounted) return;
+    Navigator.popUntil(context, (route) => route.isFirst);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthController>();
     final store = context.watch<WellnessStore>();
     final profile = store.profile;
     final themeController = AppThemeScope.of(context);
@@ -154,7 +411,105 @@ class _ProfilePageState extends State<ProfilePage> {
           onThemeSelected: themeController.selectTheme,
         ),
         const SizedBox(height: AppSpacing.lg),
-        const SectionHeader(title: 'Account & privacy'),
+        const SectionHeader(title: 'Privacy & security'),
+        const SizedBox(height: AppSpacing.xs),
+        Card(
+          child: ListTile(
+            leading: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                store.isAppLockEnabled
+                    ? Icons.lock_outline
+                    : Icons.lock_open_outlined,
+                color: scheme.onPrimaryContainer,
+                size: 20,
+              ),
+            ),
+            title: const Text(
+              'App lock (PIN)',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              store.isAppLockEnabled
+                  ? 'Protected with your 4–6 digit PIN'
+                  : 'Optional PIN lock when you leave MindBloom',
+            ),
+            trailing: TextButton(
+              onPressed: store.isAppLockEnabled
+                  ? _showDisablePinDialog
+                  : _showEnablePinDialog,
+              child: Text(store.isAppLockEnabled ? 'Disable' : 'Enable'),
+            ),
+          ),
+        ),
+        if (store.isAppLockEnabled) ...[
+          const SizedBox(height: AppSpacing.xs),
+          OutlinedButton.icon(
+            onPressed: store.lockApp,
+            icon: const Icon(Icons.lock_outline),
+            label: const Text('Lock app now'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(AppSizes.minTouchTarget),
+            ),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.xs),
+        Card(
+          child: ListTile(
+            leading: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.download_outlined,
+                color: scheme.onPrimaryContainer,
+                size: 20,
+              ),
+            ),
+            title: const Text(
+              'Export my data',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: const Text('Preview or copy a JSON backup'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showExportDialog(store),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Card(
+          child: ListTile(
+            leading: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: scheme.errorContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.delete_outline,
+                color: scheme.onErrorContainer,
+                size: 20,
+              ),
+            ),
+            title: const Text(
+              'Delete all local data',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: const Text('Erase entries saved on this device'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _confirmDeleteAllData,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        const SectionHeader(title: 'Account'),
         const SizedBox(height: AppSpacing.xs),
         _ProfileInfoTile(
           icon: Icons.cake_outlined,
@@ -179,17 +534,24 @@ class _ProfilePageState extends State<ProfilePage> {
           label: 'Colour theme',
           value: activeTheme.name,
         ),
-        const SizedBox(height: AppSpacing.xs),
-        const _ProfileInfoTile(
-          icon: Icons.privacy_tip_outlined,
-          label: 'Privacy',
-          value: 'Your entries stay on this device',
-        ),
         const SizedBox(height: AppSpacing.lg),
+        if (!auth.isGuest) ...[
+          OutlinedButton.icon(
+            onPressed: _confirmDeleteAccount,
+            icon: const Icon(Icons.person_remove_outlined),
+            label: const Text('Delete account'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: scheme.error,
+              side: BorderSide(color: scheme.error),
+              minimumSize: const Size.fromHeight(AppSizes.minTouchTarget),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+        ],
         OutlinedButton.icon(
-          onPressed: () => context.read<AuthController>().signOut(),
+          onPressed: _signOut,
           icon: const Icon(Icons.logout),
-          label: const Text('Sign out'),
+          label: Text(auth.isGuest ? 'Leave guest mode' : 'Sign out'),
           style: OutlinedButton.styleFrom(
             foregroundColor: scheme.error,
             side: BorderSide(color: scheme.error),
