@@ -1,28 +1,42 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../features/mood/mood_analytics.dart';
 import '../models/wellness_models.dart';
 import '../state/wellness_store.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/responsive_page.dart';
+import '../widgets/section_header.dart';
 
 class MoodTracker extends StatefulWidget {
   const MoodTracker({super.key});
+
   @override
   State<MoodTracker> createState() => _MoodTrackerState();
 }
 
 class _MoodTrackerState extends State<MoodTracker> {
-  int? _selected;
+  MoodLevel? _selected;
   final Set<String> _tags = {};
   final _note = TextEditingController();
-  static const _moods = [
-    (MoodLevel.veryLow, Icons.sentiment_very_dissatisfied_rounded),
-    (MoodLevel.low, Icons.sentiment_dissatisfied_rounded),
-    (MoodLevel.okay, Icons.sentiment_neutral_rounded),
-    (MoodLevel.good, Icons.sentiment_satisfied_rounded),
-    (MoodLevel.great, Icons.sentiment_very_satisfied_rounded),
+  bool _showMonthly = false;
+
+  static const _moodIcons = {
+    MoodLevel.veryLow: Icons.sentiment_very_dissatisfied_rounded,
+    MoodLevel.low: Icons.sentiment_dissatisfied_rounded,
+    MoodLevel.okay: Icons.sentiment_neutral_rounded,
+    MoodLevel.good: Icons.sentiment_satisfied_rounded,
+    MoodLevel.great: Icons.sentiment_very_satisfied_rounded,
+  };
+
+  static const _availableTags = [
+    'Exam stress',
+    'Sleep',
+    'Friends',
+    'Family',
+    'Classes',
+    'Rest',
+    'Movement',
   ];
-  static const _availableTags = ['Exam stress', 'Friends', 'Sleep', 'Family'];
 
   @override
   void dispose() {
@@ -33,7 +47,7 @@ class _MoodTrackerState extends State<MoodTracker> {
   void _save() {
     if (_selected == null) return;
     context.read<WellnessStore>().addMood(
-          level: _moods[_selected!].$1,
+          level: _selected!,
           tags: _tags.toList(),
           privateNote: _note.text,
         );
@@ -42,27 +56,149 @@ class _MoodTrackerState extends State<MoodTracker> {
       _tags.clear();
       _note.clear();
     });
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Check-in saved privately on this device.')));
+    FocusScope.of(context).unfocus();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Check-in saved privately on this device.')),
+    );
+  }
+
+  void _editEntry(MoodEntry entry) {
+    MoodLevel editedLevel = entry.level;
+    final editedTags = Set<String>.from(entry.tags);
+    final noteController = TextEditingController(text: entry.privateNote ?? '');
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final scheme = Theme.of(ctx).colorScheme;
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.xs,
+                AppSpacing.lg,
+                MediaQuery.viewInsetsOf(ctx).bottom + AppSpacing.lg,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Edit check-in',
+                      style: Theme.of(ctx).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final level in MoodLevel.values)
+                          ChoiceChip(
+                            label: Text(level.label),
+                            avatar: Icon(_moodIcons[level], size: 18),
+                            selected: editedLevel == level,
+                            selectedColor: scheme.primaryContainer,
+                            onSelected: (_) =>
+                                setSheetState(() => editedLevel = level),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final tag in _availableTags)
+                          FilterChip(
+                            label: Text(tag),
+                            selected: editedTags.contains(tag),
+                            onSelected: (selected) => setSheetState(() {
+                              if (selected) {
+                                editedTags.add(tag);
+                              } else {
+                                editedTags.remove(tag);
+                              }
+                            }),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextField(
+                      controller: noteController,
+                      minLines: 2,
+                      maxLines: 4,
+                      decoration: const InputDecoration(
+                        labelText: 'Private note',
+                        hintText: 'Anything you want to remember?',
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        context.read<WellnessStore>().updateMood(
+                              id: entry.id,
+                              level: editedLevel,
+                              tags: editedTags.toList(),
+                              privateNote: noteController.text,
+                            );
+                        Navigator.pop(sheetContext);
+                      },
+                      icon: const Icon(Icons.save_outlined),
+                      label: const Text('Save changes'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    ).whenComplete(noteController.dispose);
+  }
+
+  String _formatDateTime(DateTime dt) {
+    final now = DateTime.now();
+    final isToday =
+        dt.year == now.year && dt.month == now.month && dt.day == now.day;
+    final datePart = isToday
+        ? 'Today'
+        : '${MoodAnalytics.weekdayName(dt).substring(0, 3)}, ${dt.day}/${dt.month}';
+    final hour = dt.hour.toString().padLeft(2, '0');
+    final minute = dt.minute.toString().padLeft(2, '0');
+    return '$datePart · $hour:$minute';
   }
 
   @override
   Widget build(BuildContext context) {
     final store = context.watch<WellnessStore>();
-    final history = store.moods;
+    final entries = store.moods;
+    final now = DateTime.now();
     final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final useWrap = MediaQuery.sizeOf(context).width < 390 || textScale >= 1.3;
 
+    final periodDays = _showMonthly ? 30 : 7;
+    final periodEntries = MoodAnalytics.entriesInDays(entries, now, periodDays);
+    final topTags = MoodAnalytics.topTags(periodEntries);
+    final summary = MoodAnalytics.gentleSummary(
+      periodEntries,
+      isMonthly: _showMonthly,
+    );
+
     final moodButtons = [
-      for (var i = 0; i < _moods.length; i++)
+      for (final level in MoodLevel.values)
         Semantics(
           button: true,
-          selected: _selected == i,
-          label: 'Mood: ${_moods[i].$1.label}',
+          selected: _selected == level,
+          label: 'Mood: ${level.label}',
           child: InkWell(
             borderRadius: AppRadii.card,
-            onTap: () => setState(() => _selected = i),
+            onTap: () => setState(() => _selected = level),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               constraints: const BoxConstraints(
@@ -71,11 +207,11 @@ class _MoodTrackerState extends State<MoodTracker> {
               ),
               padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
               decoration: BoxDecoration(
-                color: _selected == i
+                color: _selected == level
                     ? scheme.primaryContainer
                     : Colors.transparent,
                 borderRadius: AppRadii.card,
-                border: _selected == i
+                border: _selected == level
                     ? Border.all(color: scheme.primary)
                     : null,
               ),
@@ -83,15 +219,15 @@ class _MoodTrackerState extends State<MoodTracker> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    _moods[i].$2,
+                    _moodIcons[level],
                     size: 32,
-                    color: _selected == i
+                    color: _selected == level
                         ? scheme.primary
                         : scheme.onSurfaceVariant,
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    _moods[i].$1.label,
+                    level.label,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 12,
@@ -106,131 +242,350 @@ class _MoodTrackerState extends State<MoodTracker> {
     ];
 
     return ResponsiveListView(
-        children: [
-          Text('How are you, really?',
-              style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 6),
-          Text('Pick the closest feeling. There is no wrong answer.',
-              style: TextStyle(color: scheme.onSurfaceVariant)),
-          const SizedBox(height: 20),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
-              child: useWrap
-                  ? Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: moodButtons,
-                    )
-                  : Row(
-                      children: [
-                        for (final btn in moodButtons) Expanded(child: btn),
-                      ],
-                    ),
-            ),
+      children: [
+        Text('How are you, really?', style: textTheme.headlineMedium),
+        const SizedBox(height: 6),
+        Text(
+          'Pick the closest feeling. There is no wrong answer.',
+          style: TextStyle(color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+            child: useWrap
+                ? Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: moodButtons,
+                  )
+                : Row(
+                    children: [
+                      for (final btn in moodButtons) Expanded(child: btn),
+                    ],
+                  ),
           ),
-          const SizedBox(height: 20),
-          Text('What is shaping today?  Optional',
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 10),
-          Wrap(spacing: 8, runSpacing: 8, children: [
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Text('What is shaping today?  Optional', style: textTheme.titleMedium),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
             for (final tag in _availableTags)
               FilterChip(
-                  label: Text(tag),
-                  selected: _tags.contains(tag),
-                  onSelected: (selected) => setState(
-                      () => selected ? _tags.add(tag) : _tags.remove(tag)))
-          ]),
-          const SizedBox(height: 18),
-          TextField(
-              controller: _note,
-              minLines: 2,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                  labelText: 'A private note  Optional',
-                  hintText: 'Anything you want to remember?')),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-              onPressed: _selected == null ? null : _save,
-              icon: const Icon(Icons.lock_outline),
-              label: const Text('Save check-in')),
-          const SizedBox(height: 28),
-          Row(children: [
-            Expanded(
-                child: Text('Your week',
-                    style: Theme.of(context).textTheme.titleLarge)),
-            Text('Last 7 days', style: Theme.of(context).textTheme.bodySmall)
-          ]),
-          const SizedBox(height: 12),
+                label: Text(tag),
+                selected: _tags.contains(tag),
+                onSelected: (selected) => setState(
+                  () => selected ? _tags.add(tag) : _tags.remove(tag),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        TextField(
+          controller: _note,
+          minLines: 2,
+          maxLines: 4,
+          decoration: const InputDecoration(
+            labelText: 'A private note  Optional',
+            hintText: 'Anything you want to remember?',
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        FilledButton.icon(
+          onPressed: _selected == null ? null : _save,
+          icon: const Icon(Icons.lock_outline),
+          label: const Text('Save check-in'),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        SectionHeader(
+          title: 'Your trends',
+          trailing: SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: false, label: Text('Week')),
+              ButtonSegment(value: true, label: Text('Month')),
+            ],
+            selected: {_showMonthly},
+            onSelectionChanged: (selection) =>
+                setState(() => _showMonthly = selection.first),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Card(
+          child: Padding(
+            padding: AppSpacing.cardPadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_showMonthly)
+                  _MonthlyTrendGrid(
+                    points: MoodAnalytics.monthlySeries(entries, now),
+                  )
+                else
+                  _WeeklyTrendChart(
+                    points: MoodAnalytics.weeklySeries(entries, now),
+                  ),
+                const Divider(height: 28),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.insights_outlined, color: scheme.primary),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(summary, style: textTheme.bodyMedium),
+                    ),
+                  ],
+                ),
+                if (topTags.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final tag in topTags)
+                        Chip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text('${tag.key} · ${tag.value}'),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        SectionHeader(
+          title: 'Recent check-ins',
+          trailing: Text(
+            '${entries.length} saved',
+            style: textTheme.bodySmall,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        if (entries.isEmpty)
           Card(
-              child: Padding(
-                  padding: const EdgeInsets.all(18),
+            child: Padding(
+              padding: AppSpacing.cardPadding,
+              child: Text(
+                'Your check-ins will appear here privately on this device.',
+                style: textTheme.bodySmall,
+              ),
+            ),
+          )
+        else
+          for (final entry in entries.take(15))
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
                   child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                            height: 82,
-                            child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: List.generate(7, (i) {
-                                  final level = i < history.length
-                                      ? history[i].level.index + 1
-                                      : 0;
-                                  return Expanded(
-                                      child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 4),
-                                          child: Column(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.end,
-                                              children: [
-                                                AnimatedContainer(
-                                                    duration: const Duration(
-                                                        milliseconds: 220),
-                                                    height: level == 0
-                                                        ? 5
-                                                        : 12.0 * level,
-                                                    decoration: BoxDecoration(
-                                                        color: level == 0
-                                                            ? scheme
-                                                                .surfaceContainerHighest
-                                                            : scheme.primary
-                                                                .withValues(
-                                                                    alpha: .35 +
-                                                                        level *
-                                                                            .1),
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(8))),
-                                                const SizedBox(height: 6),
-                                                Text(
-                                                    [
-                                                      'F',
-                                                      'T',
-                                                      'W',
-                                                      'T',
-                                                      'M',
-                                                      'S',
-                                                      'S'
-                                                    ][i],
-                                                    style: Theme.of(context)
-                                                        .textTheme
-                                                        .bodySmall)
-                                              ])));
-                                }))),
-                        const Divider(height: 28),
-                        Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(Icons.insights_outlined,
-                                  color: scheme.primary),
-                              const SizedBox(width: 10),
-                              const Expanded(
-                                  child: Text(
-                                      'Your recent check-ins look steadier on days after more sleep. Keep noticing gently—this is a pattern, not a diagnosis.'))
-                            ]),
-                      ]))),
-        ]);
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: scheme.primaryContainer,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              _moodIcons[entry.level],
+                              color: scheme.onPrimaryContainer,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  entry.level.label,
+                                  style: textTheme.titleMedium,
+                                ),
+                                Text(
+                                  _formatDateTime(entry.createdAt),
+                                  style: textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Edit check-in',
+                            onPressed: () => _editEntry(entry),
+                            icon: const Icon(Icons.edit_outlined, size: 20),
+                          ),
+                          IconButton(
+                            tooltip: 'Delete check-in',
+                            onPressed: () => store.deleteMood(entry.id),
+                            icon: const Icon(Icons.delete_outline, size: 20),
+                          ),
+                        ],
+                      ),
+                      if (entry.tags.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final tag in entry.tags)
+                              Chip(
+                                visualDensity: VisualDensity.compact,
+                                label: Text(tag),
+                              ),
+                          ],
+                        ),
+                      ],
+                      if (entry.privateNote != null &&
+                          entry.privateNote!.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          entry.privateNote!,
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+class _WeeklyTrendChart extends StatelessWidget {
+  const _WeeklyTrendChart({required this.points});
+
+  final List<MoodDayPoint> points;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return SizedBox(
+      height: 112,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final point in points)
+            Expanded(
+              child: Semantics(
+                label: point.hasEntries
+                    ? '${MoodAnalytics.weekdayName(point.date)}: '
+                        '${point.latestMood!.label}, ${point.count} check-in'
+                    : '${MoodAnalytics.weekdayName(point.date)}: no check-in',
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        height: point.hasEntries
+                            ? 16.0 * point.averageScore!
+                            : 6,
+                        decoration: BoxDecoration(
+                          color: point.hasEntries
+                              ? scheme.primary.withValues(
+                                  alpha: 0.35 + point.averageScore! * 0.13,
+                                )
+                              : scheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        MoodAnalytics.weekdayInitial(point.date),
+                        style: textTheme.bodySmall?.copyWith(
+                          fontWeight: point.hasEntries
+                              ? FontWeight.w700
+                              : FontWeight.w400,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MonthlyTrendGrid extends StatelessWidget {
+  const _MonthlyTrendGrid({required this.points});
+
+  final List<MoodDayPoint> points;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Last 30 days',
+          style: textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: points.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 10,
+            crossAxisSpacing: 6,
+            mainAxisSpacing: 6,
+          ),
+          itemBuilder: (context, index) {
+            final point = points[index];
+            final color = point.hasEntries
+                ? scheme.primary.withValues(
+                    alpha: 0.25 + point.averageScore! * 0.15,
+                  )
+                : scheme.surfaceContainerHighest;
+
+            return Semantics(
+              label: point.hasEntries
+                  ? '${point.date.day}/${point.date.month}: ${point.latestMood!.label}'
+                  : '${point.date.day}/${point.date.month}: no check-in',
+              child: Tooltip(
+                message: point.hasEntries
+                    ? '${point.date.day}/${point.date.month} · ${point.latestMood!.label}'
+                    : '${point.date.day}/${point.date.month} · No check-in',
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('30 days ago', style: textTheme.bodySmall),
+            Text('Today', style: textTheme.bodySmall),
+          ],
+        ),
+      ],
+    );
   }
 }

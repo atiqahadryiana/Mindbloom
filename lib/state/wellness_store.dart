@@ -286,6 +286,27 @@ class WellnessStore extends ChangeNotifier {
     unawaited(_persist());
   }
 
+  void updateMood({
+    required String id,
+    required MoodLevel level,
+    List<String> tags = const [],
+    String? privateNote,
+  }) {
+    final index = _moods.indexWhere((m) => m.id == id);
+    if (index == -1) return;
+    final cleanedNote = privateNote?.trim();
+    _moods[index] = MoodEntry(
+      id: _moods[index].id,
+      createdAt: _moods[index].createdAt,
+      level: level,
+      tags: List.unmodifiable(tags),
+      privateNote:
+          cleanedNote == null || cleanedNote.isEmpty ? null : cleanedNote,
+    );
+    notifyListeners();
+    unawaited(_persist());
+  }
+
   void deleteMood(String id) {
     _moods.removeWhere((m) => m.id == id);
     notifyListeners();
