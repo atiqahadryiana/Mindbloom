@@ -68,7 +68,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Reset breathing exercise'));
       await tester.pump();
-      expect(find.text('Ready'), findsOneWidget);
+      expect(find.textContaining('Ready'), findsOneWidget);
     });
 
     testWidgets('opens journal from Home, saves entry, and filters by search',

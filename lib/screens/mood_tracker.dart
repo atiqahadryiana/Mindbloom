@@ -4,6 +4,7 @@ import '../features/mood/mood_analytics.dart';
 import '../models/wellness_models.dart';
 import '../state/wellness_store.dart';
 import '../theme/app_tokens.dart';
+import '../theme/mood_visuals.dart';
 import '../widgets/responsive_page.dart';
 import '../widgets/section_header.dart';
 
@@ -218,12 +219,11 @@ class _MoodTrackerState extends State<MoodTracker> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    _moodIcons[level],
-                    size: 32,
-                    color: _selected == level
-                        ? scheme.primary
-                        : scheme.onSurfaceVariant,
+                  ExcludeSemantics(
+                    child: Text(
+                      MoodVisuals.emoji(level),
+                      style: const TextStyle(fontSize: 28),
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -276,6 +276,12 @@ class _MoodTrackerState extends State<MoodTracker> {
           children: [
             for (final tag in _availableTags)
               FilterChip(
+                avatar: ExcludeSemantics(
+                  child: Text(
+                    MoodVisuals.tagEmoji(tag),
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                ),
                 label: Text(tag),
                 selected: _tags.contains(tag),
                 onSelected: (selected) => setState(
@@ -390,15 +396,18 @@ class _MoodTrackerState extends State<MoodTracker> {
                       Row(
                         children: [
                           Container(
-                            width: 40,
-                            height: 40,
+                            width: 42,
+                            height: 42,
                             decoration: BoxDecoration(
                               color: scheme.primaryContainer,
                               shape: BoxShape.circle,
                             ),
-                            child: Icon(
-                              _moodIcons[entry.level],
-                              color: scheme.onPrimaryContainer,
+                            alignment: Alignment.center,
+                            child: ExcludeSemantics(
+                              child: Text(
+                                MoodVisuals.emoji(entry.level),
+                                style: const TextStyle(fontSize: 20),
+                              ),
                             ),
                           ),
                           const SizedBox(width: AppSpacing.sm),

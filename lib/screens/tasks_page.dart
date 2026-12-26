@@ -5,6 +5,7 @@ import '../models/wellness_models.dart';
 import '../state/wellness_store.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_tokens.dart';
+import '../theme/mood_visuals.dart';
 import '../widgets/responsive_page.dart';
 import '../widgets/section_header.dart';
 
@@ -660,7 +661,7 @@ class _TaskCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(AppRadii.pill),
                     ),
                     child: Text(
-                      task.priority.label,
+                      '${MoodVisuals.priorityEmoji(task.priority)} ${task.priority.label}',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,

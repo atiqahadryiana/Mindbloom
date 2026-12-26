@@ -140,7 +140,8 @@ class _BreathingPageState extends State<BreathingPage> {
     final textTheme = Theme.of(context).textTheme;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final circleTargetScale = _running ? _currentStep.scale : 0.78;
-    final circleSize = 200.0;
+    final availableWidth = MediaQuery.sizeOf(context).width;
+    final circleSize = (availableWidth * 0.56).clamp(160.0, 224.0);
 
     return ResponsiveListView(
       children: [
@@ -208,7 +209,7 @@ class _BreathingPageState extends State<BreathingPage> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              _running ? _currentStep.label : 'Ready',
+                              _running ? _currentStep.label : 'Ready 🌿',
                               textAlign: TextAlign.center,
                               style: textTheme.titleMedium?.copyWith(
                                 color: scheme.onPrimaryContainer,

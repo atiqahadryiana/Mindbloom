@@ -110,10 +110,8 @@ class _JournalPageState extends State<JournalPage> {
                       children: [
                         Row(
                           children: [
-                            Icon(
-                              Icons.auto_awesome_outlined,
-                              size: 16,
-                              color: scheme.onPrimaryContainer,
+                            const ExcludeSemantics(
+                              child: Text('✨', style: TextStyle(fontSize: 15)),
                             ),
                             const SizedBox(width: 6),
                             Expanded(
