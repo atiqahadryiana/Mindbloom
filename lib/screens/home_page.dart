@@ -6,9 +6,11 @@ import '../theme/app_tokens.dart';
 import '../widgets/mindbloom_app_bar.dart';
 import '../widgets/responsive_page.dart';
 import '../widgets/section_header.dart';
+import 'breathing_page.dart';
 import 'calendar_page.dart';
 import 'companion_page.dart';
 import 'info_page.dart';
+import 'journal_page.dart';
 import 'mood_tracker.dart';
 import 'profile_page.dart';
 import 'resources_page.dart';
@@ -148,6 +150,44 @@ class _TodayPage extends StatelessWidget {
         _SuggestionCard(
           suggestion: suggestion,
           onAction: () => onNavigate(suggestion.targetTabIndex),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          children: [
+            Expanded(
+              child: _QuickToolCard(
+                icon: Icons.air_outlined,
+                title: 'Breathe',
+                subtitle: 'Calm pacing',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const Scaffold(
+                      appBar: MindBloomAppBar(title: 'Guided breathing'),
+                      body: BreathingPage(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: _QuickToolCard(
+                icon: Icons.auto_stories_outlined,
+                title: 'Journal',
+                subtitle: 'Private notes',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const Scaffold(
+                      appBar: MindBloomAppBar(title: 'Journal'),
+                      body: JournalPage(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: AppSpacing.lg),
         Text(
@@ -446,6 +486,69 @@ class _SuggestionCard extends StatelessWidget {
   }
 }
 
+class _QuickToolCard extends StatelessWidget {
+  const _QuickToolCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Card(
+      child: InkWell(
+        borderRadius: AppRadii.card,
+        onTap: onTap,
+        child: Padding(
+          padding: AppSpacing.cardPadding,
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: AppRadii.input,
+                ),
+                child: Icon(icon, color: scheme.onPrimaryContainer),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleMedium,
+                    ),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _MorePage extends StatelessWidget {
   const _MorePage();
 
@@ -458,6 +561,20 @@ class _MorePage extends StatelessWidget {
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: AppSpacing.md),
+        const _MoreTile(
+          icon: Icons.air_outlined,
+          title: 'Guided breathing',
+          subtitle: 'Box breathing, 4-7-8 rest and gentle pacing',
+          page: BreathingPage(),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        const _MoreTile(
+          icon: Icons.auto_stories_outlined,
+          title: 'Journal',
+          subtitle: 'Optional prompts and private free-writing',
+          page: JournalPage(),
+        ),
+        const SizedBox(height: AppSpacing.xs),
         const _MoreTile(
           icon: Icons.calendar_month_outlined,
           title: 'Calendar',
