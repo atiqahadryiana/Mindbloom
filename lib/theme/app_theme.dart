@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'app_palette.dart';
 import 'app_theme_controller.dart';
 import 'app_tokens.dart';
@@ -98,48 +99,51 @@ ThemeData _buildBaseTheme({
       ? Typography.material2021().white
       : Typography.material2021().black;
 
-  final textTheme = baseText
+  final poppinsBase = GoogleFonts.poppinsTextTheme(baseText);
+  final fontFamily = GoogleFonts.poppins().fontFamily;
+
+  final textTheme = poppinsBase
       .apply(
         bodyColor: colorScheme.onSurface,
         displayColor: colorScheme.onSurface,
       )
       .copyWith(
-        headlineMedium: baseText.headlineMedium?.copyWith(
+        headlineMedium: poppinsBase.headlineMedium?.copyWith(
           fontSize: 26,
           height: 1.18,
           fontWeight: FontWeight.w800,
           letterSpacing: -0.3,
           color: colorScheme.onSurface,
         ),
-        headlineSmall: baseText.headlineSmall?.copyWith(
+        headlineSmall: poppinsBase.headlineSmall?.copyWith(
           fontSize: 21,
           height: 1.24,
           fontWeight: FontWeight.w800,
           color: colorScheme.onSurface,
         ),
-        titleLarge: baseText.titleLarge?.copyWith(
+        titleLarge: poppinsBase.titleLarge?.copyWith(
           fontSize: 19,
           height: 1.28,
           fontWeight: FontWeight.w700,
           color: colorScheme.onSurface,
         ),
-        titleMedium: baseText.titleMedium?.copyWith(
+        titleMedium: poppinsBase.titleMedium?.copyWith(
           fontSize: 16,
           height: 1.35,
           fontWeight: FontWeight.w700,
           color: colorScheme.onSurface,
         ),
-        bodyLarge: baseText.bodyLarge?.copyWith(
+        bodyLarge: poppinsBase.bodyLarge?.copyWith(
           fontSize: 16,
           height: 1.45,
           color: colorScheme.onSurface,
         ),
-        bodyMedium: baseText.bodyMedium?.copyWith(
+        bodyMedium: poppinsBase.bodyMedium?.copyWith(
           fontSize: 14,
           height: 1.45,
           color: colorScheme.onSurface,
         ),
-        bodySmall: baseText.bodySmall?.copyWith(
+        bodySmall: poppinsBase.bodySmall?.copyWith(
           fontSize: 13,
           height: 1.4,
           color: colorScheme.onSurfaceVariant,
@@ -150,6 +154,7 @@ ThemeData _buildBaseTheme({
     useMaterial3: true,
     brightness: colorScheme.brightness,
     colorScheme: colorScheme,
+    fontFamily: fontFamily,
     textTheme: textTheme,
     scaffoldBackgroundColor: scaffoldBackground,
     appBarTheme: AppBarTheme(
