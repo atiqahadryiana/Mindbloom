@@ -11,6 +11,9 @@ enum AuthStatus { initializing, unauthenticated, authenticated }
 class AuthController extends ChangeNotifier {
   AuthController(this._repository) {
     _subscription = _repository.authStateChanges().listen((user) {
+      if (_isGuestSession && user == null) {
+        return;
+      }
       currentUser = user;
       status =
           user == null ? AuthStatus.unauthenticated : AuthStatus.authenticated;
@@ -24,12 +27,25 @@ class AuthController extends ChangeNotifier {
   AuthStatus status = AuthStatus.initializing;
   AuthUser? currentUser;
   bool isSubmitting = false;
+  bool _isGuestSession = false;
   String? errorMessage;
+
+  bool get isCloudBacked => _repository.isCloudBacked;
+  bool get isGuest => _isGuestSession || (currentUser?.isGuest ?? false);
+
+  void continueAsGuest() {
+    _isGuestSession = true;
+    currentUser = const AuthUser(uid: 'guest-local', email: null, isGuest: true);
+    status = AuthStatus.authenticated;
+    errorMessage = null;
+    notifyListeners();
+  }
 
   Future<bool> signIn({
     required String email,
     required String password,
   }) async {
+    _isGuestSession = false;
     return _submit(
       () => _repository.signInWithEmailAndPassword(
         email: email,
@@ -42,6 +58,7 @@ class AuthController extends ChangeNotifier {
     required String email,
     required String password,
   }) async {
+    _isGuestSession = false;
     return _submit(
       () => _repository.signUpWithEmailAndPassword(
         email: email,
@@ -50,8 +67,27 @@ class AuthController extends ChangeNotifier {
     );
   }
 
-  Future<void> signOut() {
-    return _repository.signOut();
+  Future<void> signOut() async {
+    if (_isGuestSession) {
+      _isGuestSession = false;
+      currentUser = null;
+      status = AuthStatus.unauthenticated;
+      notifyListeners();
+      return;
+    }
+    await _repository.signOut();
+  }
+
+  Future<bool> deleteAccount() async {
+    if (_isGuestSession) {
+      await signOut();
+      return true;
+    }
+    return _submit(() async {
+      await _repository.deleteAccount();
+      currentUser = null;
+      status = AuthStatus.unauthenticated;
+    });
   }
 
   Future<bool> _submit(Future<void> Function() action) async {
@@ -84,15 +120,17 @@ class AuthController extends ChangeNotifier {
       case 'email-already-in-use':
         return 'An account already exists with this email. Try signing in instead.';
       case 'weak-password':
-        return 'Please use a stronger password with at least 6 characters.';
+        return 'Please use a stronger password with at least 8 characters.';
       case 'invalid-email':
         return 'Please enter a valid email address.';
+      case 'requires-recent-login':
+        return 'For your security, please sign out and sign in again before deleting your account.';
       case 'too-many-requests':
         return 'Too many attempts. Take a short break and try again.';
       case 'network-request-failed':
         return 'You seem to be offline. Please reconnect and try again.';
       default:
-        return 'Something went wrong while signing you in. Please try again.';
+        return 'Something went wrong while completing that request. Please try again.';
     }
   }
 

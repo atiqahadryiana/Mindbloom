@@ -65,7 +65,10 @@ class _LoginPageState extends State<LoginPage> {
   String? _validatePassword(String? value) {
     final password = value ?? '';
     if (password.isEmpty) return 'Enter your password';
-    if (password.length < 6) return 'Use at least 6 characters';
+    final minLength = _isLogin ? 6 : 8;
+    if (password.length < minLength) {
+      return 'Use at least $minLength characters';
+    }
     return null;
   }
 
@@ -144,6 +147,21 @@ class _LoginPageState extends State<LoginPage> {
                                   ),
                                 ),
                                 const SizedBox(height: AppSpacing.xl),
+                                if (!auth.isCloudBacked) ...[
+                                  Container(
+                                    padding: const EdgeInsets.all(AppSpacing.sm),
+                                    decoration: BoxDecoration(
+                                      color: scheme.surfaceContainerHigh,
+                                      borderRadius: AppRadii.input,
+                                    ),
+                                    child: Text(
+                                      'Cloud sign-in is unavailable here. You can safely continue on this device without an account.',
+                                      textAlign: TextAlign.center,
+                                      style: textTheme.bodySmall,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.md),
+                                ],
                                 TextFormField(
                                   controller: _emailController,
                                   autofillHints: const [AutofillHints.email],
@@ -167,7 +185,9 @@ class _LoginPageState extends State<LoginPage> {
                                   textInputAction: TextInputAction.done,
                                   decoration: InputDecoration(
                                     labelText: 'Password',
-                                    helperText: 'Use at least 6 characters.',
+                                    helperText: _isLogin
+                                        ? 'Use at least 6 characters.'
+                                        : 'Use at least 8 characters.',
                                     prefixIcon: const Icon(Icons.lock_outline),
                                     suffixIcon: IconButton(
                                       tooltip: _obscurePassword
@@ -204,10 +224,15 @@ class _LoginPageState extends State<LoginPage> {
                                 OutlinedButton.icon(
                                   onPressed: auth.isSubmitting
                                       ? null
-                                      : () => Navigator.pushReplacementNamed(
-                                            context,
-                                            '/home',
-                                          ),
+                                      : () {
+                                          auth.continueAsGuest();
+                                          if (Navigator.canPop(context)) {
+                                            Navigator.popUntil(
+                                              context,
+                                              (route) => route.isFirst,
+                                            );
+                                          }
+                                        },
                                   icon: const Icon(Icons.lock_outline),
                                   label: const Text(
                                     'Continue without an account',
