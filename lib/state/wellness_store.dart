@@ -346,6 +346,37 @@ class WellnessStore extends ChangeNotifier {
     unawaited(_persist());
   }
 
+  void updateTask({
+    required String id,
+    required String title,
+    required TaskPriority priority,
+    DateTime? deadline,
+    bool clearDeadline = false,
+    DateTime? reminderTime,
+    bool clearReminder = false,
+  }) {
+    final index = _tasks.indexWhere((t) => t.id == id);
+    if (index == -1) return;
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) return;
+    _tasks[index] = _tasks[index].copyWith(
+      title: trimmed,
+      priority: priority,
+      deadline: deadline,
+      clearDeadline: clearDeadline,
+      reminderTime: reminderTime,
+      clearReminder: clearReminder,
+    );
+    notifyListeners();
+    unawaited(_persist());
+  }
+
+  List<StudyTask> tasksForDay(DateTime day) {
+    return _tasks
+        .where((t) => t.deadline != null && _isSameDay(t.deadline!, day))
+        .toList();
+  }
+
   void deleteTask(String id) {
     _tasks.removeWhere((t) => t.id == id);
     notifyListeners();

@@ -38,6 +38,7 @@ class _CalendarPageState extends State<CalendarPage> {
     final textTheme = Theme.of(context).textTheme;
     final selected = selectedDay ?? DateTime.now();
     final selectedEvents = store.remindersForDay(selected);
+    final selectedTasks = store.tasksForDay(selected);
 
     return ResponsiveListView(
       children: [
@@ -178,6 +179,41 @@ class _CalendarPageState extends State<CalendarPage> {
             ),
           ),
         ),
+        const SizedBox(height: AppSpacing.md),
+        Text('Tasks due', style: textTheme.titleLarge),
+        const SizedBox(height: AppSpacing.xs),
+        if (selectedTasks.isEmpty)
+          Card(
+            child: Padding(
+              padding: AppSpacing.cardPadding,
+              child: Text(
+                'No tasks due on this day.',
+                style: textTheme.bodySmall,
+              ),
+            ),
+          )
+        else
+          ...selectedTasks.map(
+            (task) => Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+              child: Card(
+                child: CheckboxListTile(
+                  value: task.isCompleted,
+                  onChanged: (_) => store.toggleTask(task.id),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: Text(
+                    task.title,
+                    style: TextStyle(
+                      decoration: task.isCompleted
+                          ? TextDecoration.lineThrough
+                          : null,
+                    ),
+                  ),
+                  subtitle: Text(task.priority.label),
+                ),
+              ),
+            ),
+          ),
         const SizedBox(height: AppSpacing.md),
         Text('Selected day reminders', style: textTheme.titleLarge),
         const SizedBox(height: AppSpacing.xs),
