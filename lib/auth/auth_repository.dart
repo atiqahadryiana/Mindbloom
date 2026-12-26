@@ -18,6 +18,7 @@ abstract class AuthRepository {
     required String password,
   });
   Future<void> signOut();
+  Future<void> sendPasswordResetEmail(String email);
   Future<void> deleteAccount();
 
   static Future<AuthRepository> bootstrap() async {
@@ -74,6 +75,10 @@ class FirebaseAuthRepository implements AuthRepository {
   Future<void> signOut() => _auth.signOut();
 
   @override
+  Future<void> sendPasswordResetEmail(String email) =>
+      _auth.sendPasswordResetEmail(email: email);
+
+  @override
   Future<void> deleteAccount() async {
     final user = _auth.currentUser;
     if (user != null) {
@@ -118,6 +123,11 @@ class LocalAuthRepository implements AuthRepository {
   Future<void> signOut() async {
     _currentUser = null;
     _controller.add(null);
+  }
+
+  @override
+  Future<void> sendPasswordResetEmail(String email) async {
+    throw UnsupportedError('Password reset requires Firebase configuration.');
   }
 
   @override

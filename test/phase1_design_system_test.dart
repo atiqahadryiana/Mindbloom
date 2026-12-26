@@ -94,8 +94,8 @@ void main() {
       await tester.tap(find.byType(HelpNowButton));
       await tester.pumpAndSettle();
 
-      expect(find.text('You deserve support'), findsOneWidget);
-      expect(find.textContaining('Placeholder'), findsWidgets);
+      expect(find.textContaining('You deserve support'), findsOneWidget);
+      expect(find.textContaining('Talian HEAL'), findsOneWidget);
     });
 
     testWidgets('HomePage and pushed More pages keep Get help now accessible',

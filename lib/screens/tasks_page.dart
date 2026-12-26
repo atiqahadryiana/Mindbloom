@@ -528,7 +528,21 @@ class _TasksPageState extends State<TasksPage> {
                     : _formatTime(task.reminderTime!),
                 onToggle: () => store.toggleTask(task.id),
                 onEdit: () => _openTaskSheet(existing: task),
-                onDelete: () => store.deleteTask(task.id),
+                onDelete: () {
+                  final deleted = task;
+                  store.deleteTask(deleted.id);
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      SnackBar(
+                        content: const Text('Task removed.'),
+                        action: SnackBarAction(
+                          label: 'Undo',
+                          onPressed: () => store.restoreTask(deleted),
+                        ),
+                      ),
+                    );
+                },
               ),
             ),
         const SizedBox(height: AppSpacing.sm),

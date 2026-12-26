@@ -335,6 +335,13 @@ class WellnessStore extends ChangeNotifier {
     unawaited(_persist());
   }
 
+  void restoreMood(MoodEntry entry) {
+    _moods.add(entry);
+    _moods.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    notifyListeners();
+    unawaited(_persist());
+  }
+
   void addTask({
     required String title,
     TaskPriority priority = TaskPriority.gentle,
@@ -405,6 +412,12 @@ class WellnessStore extends ChangeNotifier {
     unawaited(_persist());
   }
 
+  void restoreTask(StudyTask task) {
+    _tasks.insert(0, task);
+    notifyListeners();
+    unawaited(_persist());
+  }
+
   void addReminder({required DateTime date, required String title}) {
     final trimmed = title.trim();
     if (trimmed.isEmpty) return;
@@ -421,6 +434,12 @@ class WellnessStore extends ChangeNotifier {
 
   void deleteReminder(String id) {
     _reminders.removeWhere((r) => r.id == id);
+    notifyListeners();
+    unawaited(_persist());
+  }
+
+  void restoreReminder(CalendarReminder reminder) {
+    _reminders.add(reminder);
     notifyListeners();
     unawaited(_persist());
   }
@@ -447,6 +466,13 @@ class WellnessStore extends ChangeNotifier {
 
   void deleteJournalEntry(String id) {
     _journalEntries.removeWhere((e) => e.id == id);
+    notifyListeners();
+    unawaited(_persist());
+  }
+
+  void restoreJournalEntry(JournalEntry entry) {
+    _journalEntries.add(entry);
+    _journalEntries.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     notifyListeners();
     unawaited(_persist());
   }

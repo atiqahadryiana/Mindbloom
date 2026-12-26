@@ -78,6 +78,10 @@ class AuthController extends ChangeNotifier {
     await _repository.signOut();
   }
 
+  Future<bool> sendPasswordResetEmail(String email) async {
+    return _submit(() => _repository.sendPasswordResetEmail(email.trim()));
+  }
+
   Future<bool> deleteAccount() async {
     if (_isGuestSession) {
       await signOut();

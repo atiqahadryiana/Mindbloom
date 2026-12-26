@@ -16,7 +16,8 @@ class ResourcesPage extends StatelessWidget {
       if (!launched && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Could not open that link right now. Please try again.'),
+            content:
+                Text('Could not open that link right now. Please try again.'),
           ),
         );
       }
@@ -24,7 +25,8 @@ class ResourcesPage extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Could not open that link right now. Please try again.'),
+            content:
+                Text('Could not open that link right now. Please try again.'),
           ),
         );
       }
@@ -38,22 +40,28 @@ class ResourcesPage extends StatelessWidget {
 
     const resources = [
       _ResourceItem(
-        title: 'Mental Health Foundation',
-        subtitle: 'Guides, articles, and practical mental health advice.',
-        url: 'https://www.mentalhealth.org.uk',
-        icon: Icons.article_outlined,
+        title: 'Befrienders Malaysia',
+        subtitle: 'Free, confidential 24/7 emotional support across Malaysia (KL: 03-7627 2929).',
+        url: 'https://www.befrienders.org.my',
+        icon: Icons.volunteer_activism_outlined,
+      ),
+      _ResourceItem(
+        title: 'MIASA Malaysia',
+        subtitle: 'Crisis intervention, peer support, and mental health advocacy (1-800-180-066).',
+        url: 'https://www.miasa.org.my',
+        icon: Icons.groups_outlined,
+      ),
+      _ResourceItem(
+        title: 'Talian Kasih (KPWKM / JKM)',
+        subtitle: '24/7 government social support & counselling hotline (15999).',
+        url: 'https://www.kpwkm.gov.my',
+        icon: Icons.support_agent_outlined,
       ),
       _ResourceItem(
         title: 'WHO Mental Health',
-        subtitle: 'Global health information and mental wellbeing topics.',
+        subtitle: 'Global mental wellbeing guides and evidence-based resources.',
         url: 'https://www.who.int/health-topics/mental-health',
         icon: Icons.public,
-      ),
-      _ResourceItem(
-        title: 'Mind UK',
-        subtitle: 'Support information for different feelings and situations.',
-        url: 'https://www.mind.org.uk',
-        icon: Icons.volunteer_activism_outlined,
       ),
     ];
 
@@ -65,10 +73,10 @@ class ResourcesPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Support resources', style: textTheme.headlineSmall),
+                Text('Support resources (Malaysia)', style: textTheme.headlineSmall),
                 const SizedBox(height: 6),
                 Text(
-                  'Trusted places to learn more or find extra support.',
+                  'Trusted Malaysian and global places to learn more or reach out for support.',
                   style: textTheme.bodyMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),

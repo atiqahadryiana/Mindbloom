@@ -113,7 +113,7 @@ void main() {
       await tester.tap(find.text('Unlock'));
       await tester.pumpAndSettle();
       expect(
-        find.text('That PIN does not match. Please try again.'),
+        find.textContaining('That PIN does not match.'),
         findsOneWidget,
       );
 

@@ -17,9 +17,14 @@ class AppLockService {
 
   static String hashPin(String pin, String salt) {
     // Stretched salted SHA-256 digest (pure Dart, zero external deps).
+    // 10,000 iterations significantly slows offline brute-forcing of short PINs.
+    final saltBytes = utf8.encode(salt);
     var digest = utf8.encode('$salt::$pin');
-    for (var i = 0; i < 64; i++) {
-      digest = _sha256(Uint8List.fromList([...utf8.encode(salt), ...digest]));
+    for (var i = 0; i < 10000; i++) {
+      final combined = Uint8List(saltBytes.length + digest.length);
+      combined.setAll(0, saltBytes);
+      combined.setAll(saltBytes.length, digest);
+      digest = _sha256(combined);
     }
     return base64UrlEncode(digest);
   }

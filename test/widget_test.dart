@@ -5,7 +5,7 @@ import 'package:mindbloom/main.dart';
 import 'package:mindbloom/state/wellness_store.dart';
 
 void main() {
-  testWidgets('shows unauthenticated login screen',
+  testWidgets('shows honest guest-first login screen when Firebase is unconfigured',
       (WidgetTester tester) async {
     final store = WellnessStore(storage: MemoryWellnessStorage());
     await store.load();
@@ -18,8 +18,9 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Welcome back'), findsOneWidget);
-    expect(find.text('Login'), findsOneWidget);
-    expect(find.text('Email'), findsOneWidget);
+    expect(find.text('Welcome to MindBloom 🌸'), findsOneWidget);
+    expect(find.text('Continue without an account'), findsOneWidget);
+    expect(find.text('Privacy & Data Notice (PDPA)'), findsOneWidget);
+    expect(find.text('Email'), findsNothing);
   });
 }
