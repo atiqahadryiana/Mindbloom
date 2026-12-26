@@ -1,0 +1,58 @@
+name: Flutter CI
+
+on:
+  push:
+    branches:
+      - main
+      - version
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      # Checkout repository
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Setup Flutter
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.35.2"
+          channel: stable
+
+      # Install dependencies
+      - name: Install dependencies
+        run: flutter pub get
+
+      # Static analysis
+      - name: Analyze code
+        run: flutter analyze
+
+      # Run unit and widget tests
+      - name: Run tests
+        run: flutter test
+
+      # Build Android APK
+      - name: Build APK
+        run: flutter build apk --release
+
+      # Build Web
+      - name: Build Web
+        run: flutter build web --release
+
+      # Upload APK artifact
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MindBloom-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+      # Upload Web build artifact
+      - name: Upload Web
+        uses: actions/upload-artifact@v4
+        with:
+          name: MindBloom-Web
+          path: build/web
